@@ -1,6 +1,7 @@
 #mobile-filter-panel[hidden],#mobile-results-hint[hidden],#mobile-field-toggle[hidden],#mobile-filter-toggle[hidden]{display:none!important}
 .mobile-filter-panel,.mobile-results-hint,#mobile-harvest-dashboard:empty{display:none}
 body:not(.planting-view) #planting-label-controls,#planting-label-controls[hidden]{display:none!important}
+.sidebar #nav-pulverizacao-group.expanded .sub-nav-menu{max-height:none}
 @media(max-width:820px){
  #mobile-filter-panel{display:grid;position:absolute;top:60px;left:8px;right:8px;z-index:1250;max-height:calc(100svh - 76px);overflow:auto;overscroll-behavior:contain;padding:16px;background:#fff;color:#244638;border:1px solid #d5e2db;border-radius:0 0 14px 14px;box-shadow:0 14px 30px #102c4d30;gap:16px;box-sizing:border-box}
  #mobile-filter-panel>header{display:flex;align-items:center;justify-content:space-between;gap:12px}
