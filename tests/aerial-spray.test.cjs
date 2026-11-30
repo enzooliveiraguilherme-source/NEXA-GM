@@ -171,3 +171,41 @@ test('local field map context is retained when building base polygons',()=>{
   const out=A.baseFeatures({currentFazenda:'F1',currentGleba:'G1',fieldData:{features:[feature]}},'2026');
   assert.equal(out.length,1); assert.deepEqual(out[0].geometry.coordinates,[[1,2,3]]);
 });
+
+test('pie parts subtract overlap from applied green and sum to total',()=>{
+  const parts=A.pieParts({total:100,applied:70,overlap:20,unapplied:10});
+  assert.deepEqual(parts.map(p=>p.value),[50,20,10,20]);
+  assert.equal(parts.reduce((n,p)=>n+p.value,0),100);
+  assert.equal(parts[0].color,'#16a36a');
+});
+
+test('pie parts show unevaluated remainder in gray when gaps are unavailable',()=>{
+  const parts=A.pieParts({total:40,applied:15,overlap:5,unapplied:null});
+  assert.deepEqual(parts.map(p=>p.value),[10,5,0,25]);
+  assert.equal(parts[3].color,'#cbd5e1');
+  assert.equal(parts.reduce((n,p)=>n+p.value,0),40);
+});
+
+test('pie parts preserve measured zero and return no parts for null or zero total',()=>{
+  assert.deepEqual(A.pieParts({total:10,applied:0,overlap:0,unapplied:0}).map(p=>p.value),[0,0,0,10]);
+  assert.deepEqual(A.pieParts({total:0,applied:0,overlap:0,unapplied:0}),[]);
+  assert.deepEqual(A.pieParts(null),[]);
+});
+
+test('pie parts clamp inconsistent values into total without negatives',()=>{
+  const parts=A.pieParts({total:10,applied:20,overlap:30,unapplied:50});
+  assert.deepEqual(parts.map(p=>p.value),[0,10,0,0]);
+  assert.equal(parts.reduce((n,p)=>n+p.value,0),10);
+  assert(parts.every(p=>p.value>=0));
+});
+
+test('toggling one layer preserves other visible layer objects and reuses cached responses',async()=>{
+  const h=harness(); await waitReady(h);
+  const coverage=[...h.map.layers].find(l=>l.opts.pane==='aerial-coverage');
+  const initial=calls(h,'aerial_v2_layer').length;
+  h.elements['aerial-mode-overlap'].fire('click'); await tick(5);
+  assert([...h.map.layers].includes(coverage));
+  h.elements['aerial-mode-overlap'].fire('click'); await tick(5);
+  assert([...h.map.layers].includes(coverage));
+  assert.equal(calls(h,'aerial_v2_layer').length,initial);
+});

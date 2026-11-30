@@ -22,13 +22,24 @@
   return stats.length?{total:sum('total'),applied:sum('applied'),overlap:sum('overlap'),unapplied:stats.some(s=>s.gaps_available)?sum('unapplied'):null,
    eligible_fields:sum('eligible_fields'),gaps_date:stats.map(s=>s.gaps_date).filter(Boolean).sort().at(-1)}:null;
  }
+ function pieParts(s) {
+  if(!s||!(Number(s.total)>0))return [];
+  const total=Number(s.total),applied=Math.min(total,Math.max(0,Number(s.applied)||0)),overlap=Math.min(applied,Math.max(0,Number(s.overlap)||0));
+  const gaps=s.unapplied==null?0:Math.min(total-applied,Math.max(0,Number(s.unapplied)||0));
+  return [
+   {label:'Aplicada sem sobreposição',value:applied-overlap,color:'#16a36a'},
+   {label:'Sobreposição',value:overlap,color:'#facc15'},
+   {label:'Sem aplicação avaliada',value:gaps,color:'#dc2626'},
+   {label:'Sem avaliação de falhas',value:Math.max(0,total-applied-gaps),color:'#cbd5e1'}
+  ];
+ }
  function createView({document,L,client}) {
   const el=n=>document.getElementById('aerial-'+n),modes=['coverage','overlap','gaps'];
   let state,active=false,initialized=false,scope='',catalog=[],epoch=0,request=0,controller,base,baseRef,baseKey='',renderer;
-  const layers={},responses=new Map(),visible=new Set(modes),renderers={};
+  const layers={},layerKeys={},responses=new Map(),visible=new Set(modes),renderers={};
   const rows=()=>catalog.filter(r=>r.ap===el('ap').value&&r.ano===el('year').value&&r.cultura===el('culture').value);
   const status=t=>el('status').textContent=t;
-  function remove(name){if(layers[name])state?.map?.removeLayer(layers[name]);delete layers[name];}
+  function remove(name){if(layers[name])state?.map?.removeLayer(layers[name]);delete layers[name];delete layerKeys[name];}
   function clear(){for(const name of Object.keys(layers))remove(name);}
   function cancel(){++request;controller?.abort();controller=null;}
   function clearBase(){if(base)state?.map?.removeLayer(base);base=null;baseRef=null;baseKey='';}
@@ -59,6 +70,19 @@
   function cultures(){options('culture',[...new Set(catalog.filter(r=>r.ano===el('year').value).map(r=>r.cultura))],el('culture').value||state.currentCultura);aps();}
   function stats(){
    const selected=rows(),s=summary(selected,el('date').value),final=summary(selected,'*');
+   const pie=el('pie'),legend=el('pie-legend');
+   if(pie&&legend){
+    const parts=pieParts(final),total=Number(final?.total)||0;let start=0;
+    pie.style.background=parts.length?'conic-gradient('+parts.filter(p=>p.value>0).map(p=>{const end=start+p.value/total*100,stop=p.color+' '+start+'% '+end+'%';start=end;return stop;}).join(',')+')':'#e8efeb';
+    pie.setAttribute('aria-label',parts.length?'Resultado final da AP. '+parts.map(p=>p.label+': '+formatArea(p.value)).join('. '):'Sem dados de área para o gráfico');
+    legend.replaceChildren();
+    for(const part of parts.filter(p=>p.value>0)){
+     const item=document.createElement('li'),dot=document.createElement('i'),label=document.createElement('span'),amount=document.createElement('strong');
+     dot.style.background=part.color;dot.setAttribute('aria-hidden','true');label.textContent=part.label;
+     amount.textContent=formatPercent(part.value,total)+' · '+formatArea(part.value);item.append(dot,label,amount);legend.append(item);
+    }
+    if(!parts.length){const item=document.createElement('li');item.textContent='Selecione uma AP com área avaliada.';legend.append(item);}
+   }
    for(const n of ['applied','overlap','total'])el(n).textContent=formatArea(s?.[n]);
    el('unapplied').textContent=formatArea(final?.unapplied);
    for(const [name,value,total] of [['coverage',s?.applied,s?.total],['overlap',s?.overlap,s?.applied],['gaps',final?.unapplied,final?.total]]){
@@ -93,19 +117,20 @@
    layers[kind]=layer;layer.addTo(state.map);
   }
   async function draw({fit=false}={}){
-   cancel();clear();baseMap();const version=request,generation=epoch,s=stats();
+   cancel();baseMap();const version=request,generation=epoch,s=stats();
    for(const n of modes)el('mode-'+n).setAttribute('aria-pressed',String(visible.has(n)));
    el('final').hidden=el('date').value==='*'||!el('ap').value;
-   if(!el('ap').value){el('panel').setAttribute('aria-busy','false');status('Nenhuma AP disponível para esta fazenda e safra.');return;}
+   if(!el('ap').value){clear();el('panel').setAttribute('aria-busy','false');status('Nenhuma AP disponível para esta fazenda e safra.');return;}
    if(fit)focus();
    controller=new AbortController();const signal=controller.signal;
    const kinds=['boundaries',...modes.filter(k=>visible.has(k)),...['tracks','nominal'].filter(k=>el('show-'+k).checked)];
+   for(const kind of Object.keys(layers))if(!kinds.includes(kind)||layerKeys[kind]!==JSON.stringify(params(kind)))remove(kind);
    status('Carregando mapa…');el('panel').setAttribute('aria-busy','true');
    const results=await Promise.allSettled(kinds.map(async kind=>{
-    const args=params(kind),key=JSON.stringify(args);let data=responses.get(key);
+    const args=params(kind),key=JSON.stringify(args);if(layers[kind]&&layerKeys[kind]===key)return;let data=responses.get(key);
     if(!data){data=await rpc('aerial_v2_layer',args,signal);if(data)remember(key,data);}
     if(version!==request||generation!==epoch||!active||signal.aborted)return;
-    if(!data)throw Error('Camada indisponível');add(kind,data);
+    if(!data)throw Error('Camada indisponível');add(kind,data);layerKeys[kind]=key;
    }));
    if(version!==request||generation!==epoch||!active||signal.aborted)return;
    el('panel').setAttribute('aria-busy','false');
@@ -133,6 +158,7 @@
    el('show-boundaries').addEventListener('change',()=>baseMap());
    el('final').addEventListener('click',()=>{el('date').value='*';draw();});
    el('close-options').addEventListener('click',()=>{el('options').open=false;});
+   if(root.ResizeObserver){const observer=new root.ResizeObserver(()=>{if(active)state?.map?.invalidateSize({pan:false});});observer.observe(el('panel').parentElement);}
   }
   function refresh(next){
    if(!el('panel'))return;if(!initialized)init();
@@ -146,6 +172,6 @@
   }
   return {refresh};
  }
- let view;root.AerialSpray={createView,lineStyle,formatArea,formatDate,formatPercent,baseFeatures,targetBounds,summary,refresh(state){if(!view)view=createView({document:root.document,L:root.L,client:root.supabaseClient});view.refresh(state);}};
- if(typeof module!=='undefined')module.exports={createView,lineStyle,formatArea,formatDate,formatPercent,baseFeatures,targetBounds,summary};
+ let view;root.AerialSpray={createView,lineStyle,formatArea,formatDate,formatPercent,baseFeatures,targetBounds,summary,pieParts,refresh(state){if(!view)view=createView({document:root.document,L:root.L,client:root.supabaseClient});view.refresh(state);}};
+ if(typeof module!=='undefined')module.exports={createView,lineStyle,formatArea,formatDate,formatPercent,baseFeatures,targetBounds,summary,pieParts};
 })(typeof window!=='undefined'?window:globalThis);
