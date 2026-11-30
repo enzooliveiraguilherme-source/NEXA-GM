@@ -71,6 +71,10 @@
         labelState = state;
         const controls = document.getElementById('planting-label-controls');
         controls?.classList.toggle('hidden', state.currentTab !== 'plantio');
+        if (controls) {
+            controls.hidden = state.currentTab !== 'plantio';
+            if (controls.hidden) controls.open = false;
+        }
         if (controls) controls.onchange = event => {
             const key = event.target?.dataset?.plantingLabel;
             if (key) setLabelOption(state, key, event.target.checked);

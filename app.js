@@ -634,6 +634,10 @@ function populateGlebaFilter(data) {
     select.value = state.currentGleba;
 }
 
+function seasonFilterLabel(year) {
+    return ({ '2026': '25/26', '2027': '26/27' })[String(year)] || String(year ?? '');
+}
+
 function populateDropdowns() {
     // Anos
     const selectAno = document.getElementById('filter-ano');
@@ -642,7 +646,7 @@ function populateDropdowns() {
         state.anos.forEach(ano => {
             const opt = document.createElement('option');
             opt.value = ano;
-            opt.textContent = ano;
+            opt.textContent = seasonFilterLabel(ano);
             selectAno.appendChild(opt);
         });
         selectAno.value = state.currentAno;
@@ -689,7 +693,7 @@ function updateFilterTag() {
 
     if (tagFaz) tagFaz.textContent = fazendaLabel;
     if (tagGleba) tagGleba.textContent = glebaLabel;
-    if (tagAno) tagAno.textContent = state.currentAno;
+    if (tagAno) tagAno.textContent = seasonFilterLabel(state.currentAno);
     if (tagCul) tagCul.textContent = state.currentCultura;
     if (tagPro) tagPro.textContent = state.currentTab === 'pulverizacao' ? 'Pulverização' : state.currentProduto;
     if (dashFaz) dashFaz.textContent = `${state.currentFazenda === 'ALL' ? 'Fazendas: Todas' : `Fazenda: ${fazendaLabel}`} • ${glebaLabel}`;
@@ -756,6 +760,14 @@ function updateOperationUI() {
     const plantio = isPlantioMode();
     const analysis = isPlantingAnalysisMode();
     const harvest = state.currentTab === 'colheita';
+    const plantingTab = state.currentTab === 'plantio';
+    document.body.classList.toggle('planting-view', plantingTab);
+    const labelControls = document.getElementById('planting-label-controls');
+    if (labelControls) {
+        labelControls.hidden = !plantingTab;
+        labelControls.classList.toggle('hidden', !plantingTab);
+        if (!plantingTab) labelControls.open = false;
+    }
     const operational = isOperationalMapMode();
     const spraying = state.currentTab === 'pulverizacao';
     const spraySummary = spraying && state.currentSubTab === 'resumo-aplicacao';
@@ -768,7 +780,11 @@ function updateOperationUI() {
     document.getElementById('spray-map-dashboard')?.classList.toggle('hidden', !sprayMap || spraySummary);
     document.getElementById('spray-summary-filter-group')?.classList.toggle('hidden', !spraySummary);
     document.getElementById('spray-summary-dashboard')?.classList.toggle('hidden', !spraySummary);
-    document.querySelectorAll('[data-spray-view]').forEach(button=>button.classList.toggle('active',spraying&&button.dataset.sprayView===state.currentSubTab));
+    document.querySelectorAll('[data-spray-view]').forEach(button=>{
+        const selected = spraying && button.dataset.sprayView === state.currentSubTab;
+        button.classList.toggle('active', selected);
+        button.setAttribute('aria-pressed', String(selected));
+    });
     const sprayPanel = document.getElementById('spray-panel');
     if (sprayPanel) sprayPanel.hidden = !spraying || sprayMap;
     const operation = OPERACOES_CONFIG[state.currentTab];

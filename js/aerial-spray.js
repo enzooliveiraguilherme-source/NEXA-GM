@@ -3,6 +3,7 @@
  const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const formatArea=v=>v==null||!Number.isFinite(Number(v))?'—':Number(v).toLocaleString('pt-BR',{maximumFractionDigits:2})+' ha';
  const formatDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(v)?v.split('-').reverse().join('/'):'Todos os dias';
+ const formatSeason=v=>({'2026':'25/26','2027':'26/27'}[String(v)]||String(v??''));
  const formatPercent=(value,total)=>value==null||!Number.isFinite(Number(value))||!Number.isFinite(Number(total))||Number(total)<=0?'—':(Number(value)/Number(total)*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
  const lineStyle=()=>({color:'#718096',weight:1,opacity:.6});
  function baseFeatures(state,year) {
@@ -147,7 +148,7 @@
    try{
     const data=await rpc('aerial_v2_catalog',{map_farm:state.currentFazenda,map_gleba:state.currentGleba});
     if(generation!==epoch||!active)return;
-    catalog=data||[];options('year',[...new Set(catalog.map(r=>r.ano))].sort().reverse(),String(state.currentAno||''));cultures();await draw({fit:true});
+    catalog=data||[];options('year',[...new Set(catalog.map(r=>r.ano))].sort().reverse(),String(state.currentAno||''),formatSeason);cultures();await draw({fit:true});
    }catch(e){if(generation===epoch&&active)status('Não foi possível buscar as APs. Toque em atualizar para tentar novamente.');}
   }
   function init(){
@@ -176,5 +177,5 @@
   return {refresh};
  }
  let view;root.AerialSpray={createView,lineStyle,formatArea,formatDate,formatPercent,baseFeatures,targetBounds,summary,pieParts,refresh(state){if(!view)view=createView({document:root.document,L:root.L,client:root.supabaseClient});view.refresh(state);}};
- if(typeof module!=='undefined')module.exports={createView,lineStyle,formatArea,formatDate,formatPercent,baseFeatures,targetBounds,summary,pieParts};
+ if(typeof module!=='undefined')module.exports={createView,lineStyle,formatArea,formatDate,formatSeason,formatPercent,baseFeatures,targetBounds,summary,pieParts};
 })(typeof window!=='undefined'?window:globalThis);
