@@ -30,7 +30,7 @@
    {label:'Aplicada sem sobreposição',value:applied-overlap,color:'#16a36a'},
    {label:'Sobreposição',value:overlap,color:'#facc15'},
    {label:'Sem aplicação avaliada',value:gaps,color:'#dc2626'},
-   {label:'Sem avaliação de falhas',value:total-applied-gaps<1e-6?0:total-applied-gaps,color:'#cbd5e1'}
+   {label:'Sem avaliação de falhas',value:total-applied-gaps<1e-5?0:total-applied-gaps,color:'#cbd5e1'}
   ];
  }
  function createView({document,L,client}) {
