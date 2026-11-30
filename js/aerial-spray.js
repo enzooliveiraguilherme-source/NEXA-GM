@@ -20,7 +20,7 @@
  function summary(rows,date) {
   const stats=rows.map(r=>r.stats?.[date]).filter(Boolean),sum=k=>stats.reduce((n,s)=>n+(Number(s[k])||0),0);
   return stats.length?{total:sum('total'),applied:sum('applied'),overlap:sum('overlap'),unapplied:stats.some(s=>s.gaps_available)?sum('unapplied'):null,
-   eligible_fields:sum('eligible_fields'),gaps_date:stats.map(s=>s.gaps_date).filter(Boolean).sort().at(-1)}:null;
+   eligible_fields:sum('eligible_fields'),estimated:stats.some(s=>s.evaluation_estimated),gaps_date:stats.map(s=>s.gaps_date).filter(Boolean).sort().at(-1)}:null;
  }
  function pieParts(s) {
   if(!s||!(Number(s.total)>0))return [];
@@ -69,12 +69,15 @@
   }
   function cultures(){options('culture',[...new Set(catalog.filter(r=>r.ano===el('year').value).map(r=>r.cultura))],el('culture').value||state.currentCultura);aps();}
   function stats(){
-   const selected=rows(),s=summary(selected,el('date').value),final=summary(selected,'*');
+   const selected=rows(),date=el('date').value,s=summary(selected,date),period=date==='*'?'Todos os dias da AP':formatDate(date);
+   if(el('pie-title'))el('pie-title').textContent=date==='*'?'Resultado final da AP':'Resultado do dia';
+   if(el('total-label'))el('total-label').textContent=date==='*'?'Área dos talhões':'Área avaliada no dia';
+   if(el('pie-period'))el('pie-period').textContent=period+(s?.estimated?' · trecho estimado pelo rastro':' · distribuição da área avaliada');
    const pie=el('pie'),legend=el('pie-legend');
    if(pie&&legend){
-    const parts=pieParts(final),total=Number(final?.total)||0;let start=0;
+    const parts=pieParts(s),total=Number(s?.total)||0;let start=0;
     pie.style.background=parts.length?'conic-gradient('+parts.filter(p=>p.value>0).map(p=>{const end=start+p.value/total*100,stop=p.color+' '+start+'% '+end+'%';start=end;return stop;}).join(',')+')':'#e8efeb';
-    pie.setAttribute('aria-label',parts.length?'Resultado final da AP. '+parts.map(p=>p.label+': '+formatArea(p.value)).join('. '):'Sem dados de área para o gráfico');
+    pie.setAttribute('aria-label',parts.length?period+'. '+parts.map(p=>p.label+': '+formatArea(p.value)).join('. '):'Sem dados de área para o gráfico');
     legend.replaceChildren();
     for(const part of parts.filter(p=>p.value>0)){
      const item=document.createElement('li'),dot=document.createElement('i'),label=document.createElement('span'),amount=document.createElement('strong');
@@ -84,13 +87,13 @@
     if(!parts.length){const item=document.createElement('li');item.textContent='Selecione uma AP com área avaliada.';legend.append(item);}
    }
    for(const n of ['applied','overlap','total'])el(n).textContent=formatArea(s?.[n]);
-   el('unapplied').textContent=formatArea(final?.unapplied);
-   for(const [name,value,total] of [['coverage',s?.applied,s?.total],['overlap',s?.overlap,s?.applied],['gaps',final?.unapplied,final?.total]]){
+   el('unapplied').textContent=formatArea(s?.unapplied);
+   for(const [name,value,total] of [['coverage',s?.applied,s?.total],['overlap',s?.overlap,s?.applied],['gaps',s?.unapplied,s?.total]]){
     if(el(name+'-percent'))el(name+'-percent').textContent=formatPercent(value,total);
     const bar=el(name+'-bar');if(bar)bar.style.width=(value!=null&&total>0?Math.min(100,Math.max(0,value/total*100)):0)+'%';
    }
-   if(el('field-count'))el('field-count').textContent=String(new Set(selected.flatMap(r=>(r.fields||[]).map(f=>JSON.stringify([r.farm_code,r.gleba,f])))).size);
-   if(el('gaps-note'))el('gaps-note').textContent=final?.unapplied==null?'Nenhum talhão com mais de 50% de cobertura nesta AP.':'Resultado final: somente talhões com mais de 50% da área pulverizada pela AP entram nos totais. Cobertura acumulada de todos os voos; sem aplicação = área total menos aplicada.';
+   if(el('field-count'))el('field-count').textContent=String(s?.eligible_fields||0);
+   if(el('gaps-note'))el('gaps-note').textContent=s?.unapplied==null?(date==='*'?'Sem avaliação disponível para esta AP.':'Sem avaliação de falhas disponível para o dia selecionado. O resultado final está em Todos os dias.'):(date==='*'?'Resultado final nos talhões com mais de 50% de cobertura acumulada pela AP.':s?.estimated?'Trecho de '+formatDate(date)+' estimado pelas faixas aplicadas nesse dia. Falhas estimadas dentro desse trecho; não inclui a parte trabalhada apenas em outras datas.':'Aplicação e falhas referentes a '+formatDate(date)+', sem usar o resultado final de outros dias.');
    const chart=el('daily-chart');
    if(chart){
     chart.replaceChildren();
@@ -106,14 +109,14 @@
    }
    return s;
   }
-  const params=kind=>({map_year:el('year').value,map_culture:el('culture').value,map_farm:state.currentFazenda,map_gleba:state.currentGleba,selected_ap:el('ap').value,map_date:['boundaries','gaps'].includes(kind)?'*':el('date').value,map_kind:kind});
+  const params=kind=>({map_year:el('year').value,map_culture:el('culture').value,map_farm:state.currentFazenda,map_gleba:state.currentGleba,selected_ap:el('ap').value,map_date:kind==='boundaries'?'*':el('date').value,map_kind:kind});
   async function rpc(name,args,signal){let result=client.rpc(name,args);if(signal&&result.abortSignal)result=result.abortSignal(signal);const r=await result;if(r.error)throw r.error;return r.data;}
   function add(kind,data){
    remove(kind);const colors={coverage:'#16a36a',overlap:'#facc15',gaps:'#dc2626',nominal:'#409fd1',boundaries:'#f6e9ad'};
    const pane='aerial-'+kind,order={nominal:410,coverage:420,gaps:430,overlap:440,tracks:450,boundaries:460};
    if(state.map.createPane){const p=state.map.getPane(pane)||state.map.createPane(pane);p.style.zIndex=String(order[kind]);renderers[kind]??=L.canvas({pane,padding:.3});}
    const layer=L.geoJSON(data,{pane,renderer:renderers[kind]||renderer,interactive:kind!=='boundaries',style:kind==='tracks'?lineStyle:{color:colors[kind],weight:kind==='boundaries'?1.6:.55,opacity:1,fillOpacity:kind==='boundaries'?0:kind==='nominal'?.15:1},
-    onEachFeature(f,l){const p=f.properties||{};l.bindPopup?.('<strong>'+escape(p.Campo||p.AP)+'</strong><br>'+escape(p.AP)+' · '+escape(kind==='gaps'?'Restante final da AP':formatDate(p.data_aplicacao))+(p.area_ha!=null?'<br>'+escape(formatArea(p.area_ha)):''));}});
+    onEachFeature(f,l){const p=f.properties||{};l.bindPopup?.('<strong>'+escape(p.Campo||p.AP)+'</strong><br>'+escape(p.AP)+' · '+escape(formatDate(p.data_aplicacao))+(p.area_ha!=null?'<br>'+escape(formatArea(p.area_ha)):''));}});
    layers[kind]=layer;layer.addTo(state.map);
   }
   async function draw({fit=false}={}){
@@ -123,7 +126,7 @@
    if(!el('ap').value){clear();el('panel').setAttribute('aria-busy','false');status('Nenhuma AP disponível para esta fazenda e safra.');return;}
    if(fit)focus();
    controller=new AbortController();const signal=controller.signal;
-   const kinds=['boundaries',...modes.filter(k=>visible.has(k)),...['tracks','nominal'].filter(k=>el('show-'+k).checked)];
+   const kinds=['boundaries',...modes.filter(k=>visible.has(k)&&(k!=='gaps'||s?.unapplied!=null)),...['tracks','nominal'].filter(k=>el('show-'+k).checked)];
    for(const kind of Object.keys(layers))if(!kinds.includes(kind)||layerKeys[kind]!==JSON.stringify(params(kind)))remove(kind);
    status('Carregando mapa…');el('panel').setAttribute('aria-busy','true');
    const results=await Promise.allSettled(kinds.map(async kind=>{
@@ -135,7 +138,7 @@
    if(version!==request||generation!==epoch||!active||signal.aborted)return;
    el('panel').setAttribute('aria-busy','false');
    if(results.some(r=>r.status==='rejected')){status('Não foi possível carregar parte do mapa. Toque em atualizar para tentar novamente.');return;}
-   status(el('date').value!=='*'?'Aplicada e sobreposição: dia selecionado. Sem aplicação: restante final de todos os voos da AP.':'Clique nos cartões para mostrar ou ocultar cada camada.');
+   status(el('date').value!=='*'?(s?.unapplied==null?'Aplicação do dia selecionado. Avaliação de falhas indisponível para esta data.':'Aplicação, sobreposição e falhas do dia selecionado.'):'Resultado final de todos os voos da AP. Toque nos cartões para mostrar ou ocultar cada camada.');
   }
   async function loadCatalog(reload=false){
    cancel();clear();++epoch;const generation=epoch;catalog=[];el('focus').disabled=true;

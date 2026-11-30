@@ -19,7 +19,7 @@
     <link rel="stylesheet" href="brand.css?v=spray-summary-20261104">
     <link rel="stylesheet" href="js/spray-mobile.css?v=spray-summary-20261104">
     <link rel="stylesheet" href="js/spray-dashboard.css?v=spray-overview-20261103">
-    <link rel="stylesheet" href="js/aerial-spray.css?v=aerial-majority-20261130">
+    <link rel="stylesheet" href="js/aerial-spray.css?v=aerial-daily-20261130">
     <link rel="stylesheet" href="js/fertilizer-logistics.css?v=20261110">
 </head>
 <body data-page="portal">
@@ -388,21 +388,22 @@
    </div>
   </details>
  </div>
- <div class="aerial-scope"><div><span>Área dos talhões</span><strong id="aerial-total">—</strong></div><div><span>Talhões da AP</span><strong id="aerial-field-count">0</strong></div></div>
+ <div class="aerial-scope"><div><span id="aerial-total-label">Área dos talhões</span><strong id="aerial-total">—</strong></div><div><span>Talhões no período</span><strong id="aerial-field-count">0</strong></div></div>
  <figure class="aerial-pie-card">
-  <figcaption>Resultado final da AP<small>Todos os voos · distribuição da área dos talhões</small></figcaption>
+  <figcaption><span id="aerial-pie-title">Resultado final da AP</span><small id="aerial-pie-period">Todos os dias da AP · distribuição da área avaliada</small></figcaption>
   <div id="aerial-pie" class="aerial-pie" role="img" aria-label="Sem dados de área para o gráfico"></div>
   <ul id="aerial-pie-legend" class="aerial-pie-legend" aria-label="Legenda do gráfico"></ul>
  </figure>
  <div class="aerial-results" role="group" aria-label="Indicadores e camadas do mapa">
-  <button id="aerial-mode-coverage" type="button" aria-pressed="true" aria-label="Mostrar ou ocultar área aplicada"><span><i class="aerial-dot coverage" aria-hidden="true"></i>Área aplicada</span><strong id="aerial-applied">—</strong><small><b id="aerial-coverage-percent">—</b> da área dos talhões</small><span class="aerial-meter coverage" aria-hidden="true"><i id="aerial-coverage-bar"></i></span></button>
+  <button id="aerial-mode-coverage" type="button" aria-pressed="true" aria-label="Mostrar ou ocultar área aplicada"><span><i class="aerial-dot coverage" aria-hidden="true"></i>Área aplicada</span><strong id="aerial-applied">—</strong><small><b id="aerial-coverage-percent">—</b> da área avaliada</small><span class="aerial-meter coverage" aria-hidden="true"><i id="aerial-coverage-bar"></i></span></button>
   <button id="aerial-mode-overlap" type="button" aria-pressed="true" aria-label="Mostrar ou ocultar sobreposição"><span><i class="aerial-dot overlap" aria-hidden="true"></i>Sobreposição</span><strong id="aerial-overlap">—</strong><small><b id="aerial-overlap-percent">—</b> da área aplicada · incluída no verde</small><span class="aerial-meter overlap" aria-hidden="true"><i id="aerial-overlap-bar"></i></span></button>
-  <button id="aerial-mode-gaps" type="button" aria-pressed="true" aria-label="Mostrar ou ocultar área sem aplicação"><span><i class="aerial-dot gaps" aria-hidden="true"></i>Sem aplicação · final da AP</span><strong id="aerial-unapplied">—</strong><small><b id="aerial-gaps-percent">—</b> da área dos talhões</small><span class="aerial-meter gaps" aria-hidden="true"><i id="aerial-gaps-bar"></i></span></button>
+  <button id="aerial-mode-gaps" type="button" aria-pressed="true" aria-label="Mostrar ou ocultar área sem aplicação"><span><i class="aerial-dot gaps" aria-hidden="true"></i>Sem aplicação</span><strong id="aerial-unapplied">—</strong><small><b id="aerial-gaps-percent">—</b> da área avaliada</small><span class="aerial-meter gaps" aria-hidden="true"><i id="aerial-gaps-bar"></i></span></button>
  </div>
  <p id="aerial-gaps-note" class="aerial-note">Restante final após todos os voos da AP.</p>
  <section class="aerial-daily" aria-label="Histórico de área aplicada por dia"><h3>Área aplicada por dia</h3><p>Um mesmo local pode aparecer em dias diferentes. Os valores diários não devem ser somados como área única.</p><div id="aerial-daily-chart"></div></section>
  <div class="aerial-message"><p id="aerial-status" role="status" aria-live="polite"></p><button id="aerial-final" type="button" hidden>Ver todos os dias</button></div>
 </section>
+
                 <section id="spray-map-dashboard" class="calcario-dashboard-panel spray-map-dashboard hidden" aria-label="Acompanhamento da pulverização">
                     <header class="dashboard-header-toggle">
                         <div class="dashboard-title-box"><i class="fa-solid fa-chart-column" aria-hidden="true"></i><h3 id="spray-op-map-title">Acompanhamento da Pulverização</h3><span class="badge-farm" id="spray-op-map-scope"></span></div>
@@ -1160,7 +1161,7 @@
     <script src="js/spray-control.js?v=early-completion-20261123"></script>
     <script src="js/spray-summary.js?v=spray-summary-red-20261104"></script>
     <script src="js/spray-report.js?v=spray-area-pdf-20261102"></script>
-    <script src="js/aerial-spray.js?v=aerial-majority-20261130"></script>
+    <script src="js/aerial-spray.js?v=aerial-daily-20261130"></script>
     <script src="js/fertilizer-ab-plan.js?v=ab-plan-v4-20261112"></script>
     <script src="js/fertilizer-ab-straight.js?v=ab-guided-exits-v9-20261117"></script>
     <script src="js/fertilizer-routing.js?v=ab-guided-exits-v9-20261117"></script>
