@@ -30,7 +30,7 @@
    {label:'Aplicada sem sobreposição',value:applied-overlap,color:'#16a36a'},
    {label:'Sobreposição',value:overlap,color:'#facc15'},
    {label:'Sem aplicação avaliada',value:gaps,color:'#dc2626'},
-   {label:'Sem avaliação de falhas',value:Math.max(0,total-applied-gaps),color:'#cbd5e1'}
+   {label:'Sem avaliação de falhas',value:total-applied-gaps<1e-6?0:total-applied-gaps,color:'#cbd5e1'}
   ];
  }
  function createView({document,L,client}) {
@@ -90,7 +90,7 @@
     const bar=el(name+'-bar');if(bar)bar.style.width=(value!=null&&total>0?Math.min(100,Math.max(0,value/total*100)):0)+'%';
    }
    if(el('field-count'))el('field-count').textContent=String(new Set(selected.flatMap(r=>(r.fields||[]).map(f=>JSON.stringify([r.farm_code,r.gleba,f])))).size);
-   if(el('gaps-note'))el('gaps-note').textContent=final?.unapplied==null?'Sem avaliação disponível para o restante final.':'Restante final da AP após todos os voos. Avaliado apenas em talhões com pelo menos 50% de cobertura.';
+   if(el('gaps-note'))el('gaps-note').textContent=final?.unapplied==null?'Nenhum talhão com mais de 50% de cobertura nesta AP.':'Resultado final: somente talhões com mais de 50% da área pulverizada pela AP entram nos totais. Cobertura acumulada de todos os voos; sem aplicação = área total menos aplicada.';
    const chart=el('daily-chart');
    if(chart){
     chart.replaceChildren();
