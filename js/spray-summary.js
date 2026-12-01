@@ -78,6 +78,14 @@
         selectedFields.clear();
         selectedFields.add(key);selectionUI();repaint();openEditor();return true;
     }
+    function contextFeature(feature,event){
+        if(!active(state))return false;
+        event?.originalEvent?.preventDefault?.();
+        event?.originalEvent?.stopPropagation?.();
+        if(!writable())return true;
+        if(!selectedFields.size)return selectFeature(feature,{});
+        openEditor();return true;
+    }
     function openEditor(){
         if(!writable()||!selectedFields.size)return;
         const rows=model.rows.filter(row=>selectedFields.has(row.fieldKey||O.fieldKey(row.farm,row.field)));
@@ -204,6 +212,6 @@
     root.addEventListener?.('keydown',event=>{
         if(event.key==='Escape'&&active(state)&&selectedFields.size){if(editDialog?.open)event.preventDefault();root.getSelection?.()?.removeAllRanges();clearSelection();repaint();}
     },true);
-    const api=Object.freeze({colors,labels,classify,fieldStatus,summarize,applicationOptions,scopeDetails,build,active,refresh,style,popup,selectFeature,snapshot,filename,render,download});
+    const api=Object.freeze({colors,labels,classify,fieldStatus,summarize,applicationOptions,scopeDetails,build,active,refresh,style,popup,selectFeature,contextFeature,snapshot,filename,render,download});
     if(typeof module!=='undefined'&&module.exports)module.exports=api;root.SpraySummary=api;
 })(typeof window!=='undefined'?window:globalThis);

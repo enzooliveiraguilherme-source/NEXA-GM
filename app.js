@@ -1028,6 +1028,7 @@ function onEachFeature(feature, layer) {
     });
 
     layer.on('contextmenu', function(event) {
+        if (state.currentTab === 'pulverizacao' && window.SpraySummary?.contextFeature(feature,event)) return;
         if (!isOperationalMapMode() || state.operationalMode !== 'aplicacao' || state.userRole === 'viewer') return;
         if (event?.originalEvent) {
             L.DomEvent.preventDefault(event.originalEvent);
