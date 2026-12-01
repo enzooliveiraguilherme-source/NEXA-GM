@@ -483,11 +483,11 @@ function canAccessSprayDesignerMap() {
 
 function updateSprayMapAccess() {
     const allowed = canAccessSprayDesignerMap();
-    document.querySelectorAll('[data-spray-view="mapa-pulverizacao"]').forEach(button => {
+    document.querySelectorAll('[data-spray-view="mapa-pulverizacao"], [data-spray-view="tabela-pulverizacao"]').forEach(button => {
         button.hidden = !allowed;
         button.classList.toggle('hidden', !allowed);
     });
-    if (!allowed && state.currentTab === 'pulverizacao' && state.currentSubTab === 'mapa-pulverizacao') {
+    if (!allowed && state.currentTab === 'pulverizacao' && ['mapa-pulverizacao', 'tabela-pulverizacao'].includes(state.currentSubTab)) {
         state.currentSubTab = 'resumo-aplicacao';
     }
 }
@@ -2363,7 +2363,7 @@ function setupEventListeners() {
 
     function switchMainTab(tabKey, subtabKey = null) {
         if (!tabKey) return;
-        if (tabKey === 'pulverizacao' && subtabKey === 'mapa-pulverizacao' && !canAccessSprayDesignerMap()) {
+        if (tabKey === 'pulverizacao' && !canAccessSprayDesignerMap() && subtabKey !== 'resumo-aplicacao') {
             subtabKey = 'resumo-aplicacao';
         }
 
