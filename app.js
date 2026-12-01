@@ -753,13 +753,6 @@ const OPERACOES_CONFIG = {
         color: '#8b5cf6',
         fillColor: '#7c3aed',
         borderColor: '#6d28d9'
-    },
-    linhas: {
-        name: 'Projetos de Linha',
-        icon: 'fa-solid fa-route',
-        color: '#ec4899',
-        fillColor: '#db2777',
-        borderColor: '#be185d'
     }
 };
 
@@ -2362,7 +2355,7 @@ function setupEventListeners() {
     const sprayingGroup = document.getElementById('nav-pulverizacao-group');
 
     function switchMainTab(tabKey, subtabKey = null) {
-        if (!tabKey) return;
+        if (!tabKey || tabKey === 'linhas') return;
         if (tabKey === 'pulverizacao' && !canAccessSprayDesignerMap() && subtabKey !== 'resumo-aplicacao') {
             subtabKey = 'resumo-aplicacao';
         }
