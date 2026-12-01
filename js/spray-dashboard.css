@@ -70,3 +70,11 @@ body[data-page="portal"] dialog[open],
 body[data-page="portal"].spraying dialog.spray-quick-dialog[open]{position:fixed;inset:0;margin:auto;transform:none;box-sizing:border-box;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;border-radius:16px}
 body[data-page="portal"] .modal-backdrop{align-items:center;justify-content:center}
 .spray-map-status-dialog input[type="date"]{width:100%;min-height:46px;box-sizing:border-box;font:inherit;font-size:16px;color:#102c4d;background:white;color-scheme:light}
+
+#spray-summary-selection.spray-summary-selection-toolbar{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);z-index:1000;display:flex;gap:8px;align-items:center;padding:8px;background:white;border:1px solid #dce5ef;border-radius:12px;box-shadow:0 4px 18px #102c4d25}
+#spray-summary-selection[hidden]{display:none}
+#spray-summary-selection button{white-space:nowrap;cursor:pointer}
+body.map-multiselect-shift,body.map-multiselect-shift *{-webkit-user-select:none!important;user-select:none!important}
+body.map-multiselect-shift input,body.map-multiselect-shift textarea,body.map-multiselect-shift [contenteditable="true"]{-webkit-user-select:text!important;user-select:text!important}
+
+body:not(.spray-map-view) #spray-summary-selection{display:none}

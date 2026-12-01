@@ -67,9 +67,9 @@
     function selectionUI(){
         if(typeof document==='undefined')return;
         let host=el('selection');
-        if(!host){const parent=el('filter-group');if(!parent)return;host=document.createElement('div');host.id='spray-summary-selection';parent.appendChild(host);}
+        if(!host){const parent=document.getElementById('map-container');if(!parent)return;host=document.createElement('div');host.id='spray-summary-selection';host.className='spray-summary-selection-toolbar';parent.appendChild(host);}
         host.hidden=!writable()||!selectedFields.size;
-        host.innerHTML=selectedFields.size?`<p><strong>${selectedFields.size} talhão(ões) selecionado(s)</strong></p><button type="button" data-summary-edit>Alterar aplicação selecionada</button> <button type="button" data-summary-clear>Limpar seleção</button>`:'';
+        host.innerHTML=selectedFields.size?`<button type="button" data-summary-edit>Editar seleção</button><button type="button" data-summary-clear aria-label="Limpar seleção" title="Limpar seleção (Esc)">×</button>`:'';
         host.querySelector('[data-summary-edit]')?.addEventListener('click',openEditor);
         host.querySelector('[data-summary-clear]')?.addEventListener('click',()=>{clearSelection();repaint();});
     }
@@ -192,6 +192,10 @@
             if(status)status.textContent='PDF de 1 página gerado.';
         }catch(error){if(status)status.textContent=error.message;}finally{busy=false;update();}
     }
+    root.addEventListener?.('geoportal:operation-change',()=>{if(!active(state))clearSelection();});
+    root.addEventListener?.('keydown',event=>{
+        if(event.key==='Escape'&&active(state)&&selectedFields.size){if(editDialog?.open)event.preventDefault();root.getSelection?.()?.removeAllRanges();clearSelection();repaint();}
+    });
     const api=Object.freeze({colors,labels,classify,fieldStatus,summarize,applicationOptions,scopeDetails,build,active,refresh,style,popup,selectFeature,snapshot,filename,render,download});
     if(typeof module!=='undefined'&&module.exports)module.exports=api;root.SpraySummary=api;
 })(typeof window!=='undefined'?window:globalThis);

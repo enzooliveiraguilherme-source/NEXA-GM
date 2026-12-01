@@ -2229,12 +2229,20 @@ function handleNovaCulturaSubmit(e) {
 // ==========================================================================
 function setupEventListeners() {
     document.addEventListener('keydown', event => {
-        if (event.key === 'Shift') state.shiftPressed = true;
+        if(event.key==='Shift'){
+            state.shiftPressed=true;
+            if(state.userRole!=='viewer'&&!event.target?.closest?.('input,textarea,select,[contenteditable="true"]'))document.body.classList.add('map-multiselect-shift');
+        }
     });
     document.addEventListener('keyup', event => {
-        if (event.key === 'Shift') state.shiftPressed = false;
+        if(event.key==='Shift'){state.shiftPressed=false;document.body.classList.remove('map-multiselect-shift');}
     });
-    window.addEventListener('blur', () => { state.shiftPressed = false; });
+    window.addEventListener('blur',()=>{state.shiftPressed=false;document.body.classList.remove('map-multiselect-shift');});
+    document.addEventListener('mousedown',event=>{
+        if(state.userRole==='viewer'||!(event.shiftKey||state.shiftPressed)||!event.target?.closest?.('#map'))return;
+        if(event.target.closest('input,textarea,select,button,a,[contenteditable="true"]'))return;
+        event.preventDefault();window.getSelection?.()?.removeAllRanges();
+    },true);
     document.getElementById('btn-edit-selected-talhoes')?.addEventListener('click', () => {
         if (state.userRole !== 'viewer' && state.selectedFeatures.size) AdubacaoModal.open(Array.from(state.selectedFeatures.values()));
     });
