@@ -1247,10 +1247,9 @@ function renderMap(shouldFitBounds = true) {
             }
             if (opName) opName.textContent = state.currentTab === 'colheita' ? HarvestView.scopeLabel(state) : `Operação: ${opCfg.name}`;
             if (opFaz) {
-                opFaz.closest('.op-badge-farm')?.classList.toggle('hidden', state.currentTab === 'colheita');
                 const fazenda = state.currentFazenda === 'ALL' ? 'Todas as Fazendas' : `Fazenda ${state.currentFazenda}`;
                 const gleba = state.currentGleba === 'ALL' ? 'Todas as Glebas' : `Gleba ${state.currentGleba}`;
-                opFaz.textContent = `${fazenda} • ${gleba}`;
+                opFaz.textContent = state.currentTab === 'colheita' ? 'Milho • 2026' : `${fazenda} • ${gleba}`;
             }
             if (opCount) {
                 const points = state.currentTab === 'colheita' && filteredFeatures.some(feature => feature.geometry.type === 'Point');
@@ -2626,3 +2625,4 @@ function setupEventListeners() {
         });
     });
 }
+

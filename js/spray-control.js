@@ -282,8 +282,7 @@
     function linkedPreview(row,field) {
         const original=schedules.find(item=>item.plantingId===row.plantingId)||{plantingId:row.plantingId,actuals:{},fourth:false};
         const schedule={...original,actuals:{...original.actuals,[row.stage]:row.actual||''},fourth:original.fourth||row.stage==='fung4'};
-        try{S.validate(field.plantingDate,schedule.actuals,schedule.fourth,S.today(),row.stage);}
-        catch(failure){throw Error(`O talhão ${field.field} (${field.farm}): ${failure.message}`);}
+        S.validate(field.plantingDate,schedule.actuals,schedule.fourth);
         const metadata=saved.filter(item=>!(item.plantingId===row.plantingId&&item.stage===row.stage));
         metadata.push({...row,planned:row.autoDate?null:row.planned});
         return O.build(features,Object.values(state.cloudStore?.getRecords()||{}),

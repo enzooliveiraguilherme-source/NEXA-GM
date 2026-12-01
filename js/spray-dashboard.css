@@ -78,18 +78,3 @@ body.map-multiselect-shift,body.map-multiselect-shift *{-webkit-user-select:none
 body.map-multiselect-shift input,body.map-multiselect-shift textarea,body.map-multiselect-shift [contenteditable="true"]{-webkit-user-select:text!important;user-select:text!important}
 
 body:not(.spray-map-view) #spray-summary-selection{display:none}
-
-.spray-map-status-dialog.spray-planting-dialog{width:min(600px,calc(100vw - 24px));padding:0;background:white}
-.spray-planting-dialog .adubacao-modal-card{width:100%;max-width:none;max-height:none;border:0;box-shadow:none;animation:none}
-.spray-planting-dialog .modal-body{display:flex;flex-direction:column;gap:16px;padding:20px;overflow:visible}
-.spray-planting-dialog button.status-card{padding:14px 8px;font:inherit}
-.spray-planting-dialog .modal-header .modal-btn-close{padding:0;flex:none}
-.spray-planting-dialog .cadastral-val{overflow-wrap:anywhere}
-.spray-planting-dialog .status-card-name{font-size:14px}
-.spray-planting-dialog .spray-chronology-error{margin:0;padding:12px;border-radius:10px;background:#fff1f2;color:#9f1239;line-height:1.5;overflow-wrap:anywhere}
-.spray-planting-dialog .spray-chronology-error:empty{display:none}
-@media(max-width:480px){.spray-planting-dialog .talhao-cadastral-card{grid-template-columns:repeat(2,minmax(0,1fr))}.spray-planting-dialog .status-cards-row{gap:6px}.spray-planting-dialog .status-card-sub{font-size:10px}.spray-planting-dialog .modal-body{padding:16px}}
-
-.spray-planting-dialog button.status-card{border-width:2px}
-
-.spray-planting-dialog .status-cards-row{grid-template-columns:repeat(3,minmax(0,1fr))}.spray-planting-dialog .status-card{min-width:0}
