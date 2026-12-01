@@ -496,14 +496,17 @@
         return {rows,features:[...features],application,applicationLabel,farm:reportFarm,
             filterLabels:wholeFarm?(reportFarm?[`Fazenda: ${reportFarm}`]:[]):state.currentSubTab==='mapa-pulverizacao'?[]:filterLabels};
     }
-    async function saveMapStatus(keys,application,status,date){
+    async function saveMapStatus(keys,application,status,date,changes={}){
         if(!canEdit()||state.currentSubTab!=='resumo-aplicacao'||busy||loading||error||grid.size||autoError)throw Error('Aguarde os dados e salve as alterações pendentes antes de editar o mapa.');
         if(!['applied','in_progress','not_applied'].includes(status))throw Error('Escolha um estado válido.');
         const wanted=new Set(keys),rows=all.filter(row=>wanted.has(row.key)&&O.applicationKey(row)===application&&!row.deleted&&!row.optional);
         if(!rows.length||rows.length!==wanted.size)throw Error('A aplicação ou os talhões mudaram. Selecione novamente.');
         const updated=rows.map(row=>{
             const actual=status==='applied'?(date||row.actual||null):null;
-            const next={...row,actual,completedWithoutDate:status==='applied'&&!actual,
+            const details=Object.fromEntries(['planned','product','dose','doseUnit','responsible','notes'].filter(name=>Object.prototype.hasOwnProperty.call(changes,name)).map(name=>[name,changes[name]]));
+            if('planned' in details){details.planned=details.planned||null;details.autoDate=!!row.plantingId&&!details.planned;}
+            if('dose' in details)details.dose=details.dose===''?null:Number(details.dose);
+            const next={...row,...details,actual,completedWithoutDate:status==='applied'&&!actual,
                 started:status==='in_progress'?date:status==='applied'?row.started:null};
             if(status==='in_progress'&&!date)throw Error('Informe a data de início.');
             const field=fields.find(field=>field.key===row.fieldKey);O.validate(next,field);if(next.plantingId)linkedPreview(next,field);return next;

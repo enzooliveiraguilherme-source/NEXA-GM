@@ -79,7 +79,8 @@
         const rows=model.fields.find(field=>O.fieldKey(field.feature.properties.Fazenda,field.feature.properties.Campo)===key)?.rows||[];
         if(!rows.length){root.alert?.('Este talhão não tem a aplicação selecionada. Cadastre-a na tabela.');return true;}
         const multiple=state.shiftPressed||event?.shiftKey||event?.originalEvent?.shiftKey;
-        if(multiple||selectedFields.size){if(selectedFields.has(key))selectedFields.delete(key);else selectedFields.add(key);selectionUI();repaint();return true;}
+        if(multiple){if(selectedFields.has(key))selectedFields.delete(key);else selectedFields.add(key);selectionUI();repaint();return true;}
+        selectedFields.clear();
         selectedFields.add(key);selectionUI();repaint();openEditor();return true;
     }
     function openEditor(){
@@ -89,16 +90,28 @@
         editDialog?.remove();const dialog=document.createElement('dialog');editDialog=dialog;
         dialog.className='spray-map-status-dialog';
         const label=applicationOptions(input.rows).find(option=>option.key===application)?.label||application;
-        dialog.innerHTML=`<form><h3>${escape(label)}</h3><p>${selectedFields.size} talhão(ões): ${escape([...new Set(rows.map(row=>row.field))].join(', '))}</p><label>Estado da aplicação<select name="status"><option value="not_applied">Não aplicado</option><option value="in_progress">Em andamento</option><option value="applied">Aplicado</option></select></label><label>Data de início ou aplicação<input name="date" type="date" max="${S.today()}"></label><p role="alert"></p><button type="submit">Salvar</button> <button type="button" data-cancel>Cancelar</button></form>`;
-        document.body.appendChild(dialog);const form=dialog.querySelector('form'),status=form.elements.status,date=form.elements.date;
+        dialog.classList.add('spray-planting-editor');
+        dialog.setAttribute('aria-labelledby','spray-editor-title');
+        const unique=values=>[...new Set(values.filter(Boolean))].join(', ')||'—';
+        const info=[['Fazenda',unique(rows.map(row=>row.farm))],['Talhão',unique(rows.map(row=>row.field))],['Safra',({'2026':'25/26','2027':'26/27'}[state.currentAno]||state.currentAno)],['Cultura',state.currentCultura],['Área da aplicação',ha(rows.reduce((sum,row)=>sum+Number(row.area||0),0))]];
+        dialog.innerHTML=`<form class="adubacao-modal-card"><header class="modal-header"><div><span class="modal-tag">PULVERIZAÇÃO</span><h3 id="spray-editor-title">${escape(label)}</h3></div><button type="button" data-close aria-label="Fechar">×</button></header><div class="modal-body"><div class="talhao-cadastral-card">${info.map(([name,value])=>`<div class="cadastral-col"><span class="cadastral-lbl">${escape(name)}</span><strong class="cadastral-val">${escape(value)}</strong></div>`).join('')}</div><p>Edite a aplicação selecionada no filtro.</p><input type="hidden" name="status"><div class="status-cards-row">${[['applied','green','Aplicado'],['in_progress','orange','Em andamento'],['not_applied','red','Não aplicado']].map(([value,color,name])=>`<button type="button" class="status-card" data-spray-status="${value}" aria-pressed="false"><span class="status-card-icon icon-circle-${color}">●</span><strong>${name}</strong></button>`).join('')}</div><label>Data de início ou aplicação<input name="date" type="date" max="${S.today()}"></label><div data-operation-details></div><p role="alert" aria-live="assertive"></p></div><footer class="modal-footer"><button type="button" data-cancel>Cancelar</button><button type="submit" class="btn-primary">Salvar alterações</button></footer></form>`;
+        document.body.appendChild(dialog);const form=dialog.querySelector('form'),status=form.elements.namedItem('status'),date=form.elements.namedItem('date');
+        const original=rows.length===1?rows[0]:null;
+        if(original){
+            form.querySelector('[data-operation-details]').innerHTML=`<label>Data programada<input name="planned" type="date" value="${escape(original.planned||'')}"></label><label>Produto<input name="product" value="${escape(original.product||'')}"></label><div class="spray-editor-dose"><label>Dose<input name="dose" type="number" min="0" step="any" value="${escape(original.dose??'')}"></label><label>Unidade<input name="doseUnit" value="${escape(original.doseUnit||'L/ha')}"></label></div><label>Responsável<input name="responsible" value="${escape(original.responsible||'')}"></label><label>Observações<textarea name="notes">${escape(original.notes||'')}</textarea></label>`;
+        }
         const statuses=new Set(rows.map(row=>classify(row)));status.value=statuses.size===1?[...statuses][0]:'not_applied';
         function sync(){date.disabled=false;date.required=status.value==='in_progress';if(status.value==='in_progress'&&!date.value)date.value=S.today();}
         const dates=[...new Set(rows.map(row=>row.actual||row.started||'').filter(Boolean))];if(dates.length===1)date.value=dates[0];
-        status.onchange=sync;sync();dialog.querySelector('[data-cancel]').onclick=()=>dialog.close();
+        const updateCards=()=>dialog.querySelectorAll('[data-spray-status]').forEach(button=>{const chosen=button.dataset.sprayStatus===status.value;button.classList.toggle('active',chosen);button.setAttribute('aria-pressed',String(chosen));});
+        status.onchange=()=>{sync();updateCards();};
+        dialog.querySelectorAll('[data-spray-status]').forEach(button=>button.onclick=()=>{status.value=button.dataset.sprayStatus;sync();updateCards();});
+        sync();updateCards();dialog.querySelector('[data-cancel]').onclick=()=>dialog.close();dialog.querySelector('[data-close]').onclick=()=>dialog.close();
         const captured=selectionScope,chosen=application,keys=rows.map(row=>row.key);
         form.onsubmit=async event=>{event.preventDefault();if(!writable()||captured!==selectionScope||chosen!==application)return;
             const buttons=[...dialog.querySelectorAll('button,input,select')];buttons.forEach(button=>button.disabled=true);
-            try{await root.SprayControl.saveMapStatus(keys,chosen,status.value,date.value);dialog.close();clearSelection();repaint();}
+            const changes=original?Object.fromEntries(['planned','product','dose','doseUnit','responsible','notes'].filter(name=>String(original[name]??'')!==form.elements.namedItem(name).value).map(name=>[name,form.elements.namedItem(name).value])):{};
+            try{await root.SprayControl.saveMapStatus(keys,chosen,status.value,date.value,changes);dialog.close();clearSelection();repaint();}
             catch(error){form.querySelector('[role="alert"]').textContent=error.message;}
             finally{buttons.forEach(button=>button.disabled=false);date.disabled=false;}
         };

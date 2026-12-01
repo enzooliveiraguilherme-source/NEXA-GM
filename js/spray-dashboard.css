@@ -78,3 +78,20 @@ body.map-multiselect-shift,body.map-multiselect-shift *{-webkit-user-select:none
 body.map-multiselect-shift input,body.map-multiselect-shift textarea,body.map-multiselect-shift [contenteditable="true"]{-webkit-user-select:text!important;user-select:text!important}
 
 body:not(.spray-map-view) #spray-summary-selection{display:none}
+
+/* Editor do andamento de pulverização: mesmo cartão do plantio, isolado do modal de plantio. */
+body[data-page="portal"] dialog.spray-planting-editor{width:min(560px,calc(100vw - 24px));padding:0;background:white;color:#102c4d;}
+.spray-planting-editor .adubacao-modal-card{max-width:none;max-height:none;box-shadow:none;}
+.spray-planting-editor .modal-body{overflow:visible;}
+.spray-planting-editor .modal-header h3{margin:6px 0;font-size:20px;}
+.spray-planting-editor .modal-header>button{margin-left:auto;min-width:44px;font-size:24px;}
+.spray-planting-editor .talhao-cadastral-card{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
+.spray-planting-editor .cadastral-col{min-width:0;overflow-wrap:anywhere;}
+.spray-planting-editor label{font-size:14px;}
+.spray-planting-editor input,.spray-planting-editor textarea{width:100%;box-sizing:border-box;min-height:44px;font:inherit;font-size:16px;}
+.spray-planting-editor textarea{min-height:80px;padding:10px;border:1px solid #b8c9d9;border-radius:8px;}
+.spray-planting-editor .status-cards-row{display:flex;gap:8px;}
+.spray-planting-editor button.status-card{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:8px;font:inherit;font-size:14px;background:white;cursor:pointer;}
+.spray-planting-editor button.status-card.active{border:2px solid #16814b;background:#effaf4;}
+.spray-planting-editor .spray-editor-dose{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.spray-planting-editor .modal-footer{display:flex;justify-content:flex-end;gap:12px;}
