@@ -60,11 +60,54 @@
     let state,input={features:[],rows:[],loading:true,error:'',pending:false},application='',context='',revision=0,busy=false,collapsed=false;
     const el=id=>typeof document!=='undefined'?document.getElementById('spray-summary-'+id):null;
     let model=build([],[],'');
+    const selectedFields=new Set();
+    let selectionScope='',editDialog=null;
+    const writable=()=>active(state)&&canExport(state)&&!input.loading&&!input.error&&!input.pending;
+    function clearSelection(){selectedFields.clear();if(editDialog?.open)editDialog.close();editDialog=null;selectionUI();}
+    function selectionUI(){
+        if(typeof document==='undefined')return;
+        let host=el('selection');
+        if(!host){const parent=el('filter-group');if(!parent)return;host=document.createElement('div');host.id='spray-summary-selection';parent.appendChild(host);}
+        host.hidden=!writable();
+        host.innerHTML=selectedFields.size?`<p><strong>${selectedFields.size} talhão(ões) selecionado(s)</strong></p><button type="button" data-summary-edit>Alterar aplicação selecionada</button> <button type="button" data-summary-clear>Limpar seleção</button>`:'<small>Clique no talhão para atualizar esta aplicação. Segure SHIFT para selecionar vários.</small>';
+        host.querySelector('[data-summary-edit]')?.addEventListener('click',openEditor);
+        host.querySelector('[data-summary-clear]')?.addEventListener('click',()=>{clearSelection();repaint();});
+    }
+    function selectFeature(feature,event){
+        if(!writable())return false;
+        const p=feature.properties||{},key=O.fieldKey(p.Fazenda,p.Campo);
+        const rows=model.fields.find(field=>O.fieldKey(field.feature.properties.Fazenda,field.feature.properties.Campo)===key)?.rows||[];
+        if(!rows.length){root.alert?.('Este talhão não tem a aplicação selecionada. Cadastre-a na tabela.');return true;}
+        const multiple=state.shiftPressed||event?.shiftKey||event?.originalEvent?.shiftKey;
+        if(multiple||selectedFields.size){if(selectedFields.has(key))selectedFields.delete(key);else selectedFields.add(key);selectionUI();repaint();return true;}
+        selectedFields.add(key);selectionUI();repaint();openEditor();return true;
+    }
+    function openEditor(){
+        if(!writable()||!selectedFields.size)return;
+        const rows=model.rows.filter(row=>selectedFields.has(row.fieldKey||O.fieldKey(row.farm,row.field)));
+        if(!rows.length)return;
+        editDialog?.remove();const dialog=document.createElement('dialog');editDialog=dialog;
+        dialog.className='spray-map-status-dialog';
+        const label=applicationOptions(input.rows).find(option=>option.key===application)?.label||application;
+        dialog.innerHTML=`<form><h3>${escape(label)}</h3><p>${selectedFields.size} talhão(ões): ${escape([...new Set(rows.map(row=>row.field))].join(', '))}</p><label>Estado da aplicação<select name="status"><option value="not_applied">Não aplicado</option><option value="in_progress">Em andamento</option><option value="applied">Aplicado</option></select></label><label>Data de início ou aplicação (opcional ao aplicar)<input name="date" type="date" max="${S.today()}"></label><p role="alert"></p><button type="submit">Salvar</button> <button type="button" data-cancel>Cancelar</button></form>`;
+        document.body.appendChild(dialog);const form=dialog.querySelector('form'),status=form.elements.status,date=form.elements.date;
+        const statuses=new Set(rows.map(row=>classify(row)));status.value=statuses.size===1?[...statuses][0]:'not_applied';
+        function sync(){date.disabled=status.value==='not_applied';date.required=status.value==='in_progress';date.value=status.value==='in_progress'?S.today():'';}
+        status.onchange=sync;sync();dialog.querySelector('[data-cancel]').onclick=()=>dialog.close();
+        const captured=selectionScope,chosen=application,keys=rows.map(row=>row.key);
+        form.onsubmit=async event=>{event.preventDefault();if(!writable()||captured!==selectionScope||chosen!==application)return;
+            const buttons=[...dialog.querySelectorAll('button,input,select')];buttons.forEach(button=>button.disabled=true);
+            try{await root.SprayControl.saveMapStatus(keys,chosen,status.value,date.value);dialog.close();clearSelection();repaint();}
+            catch(error){form.querySelector('[role="alert"]').textContent=error.message;}
+            finally{buttons.forEach(button=>button.disabled=false);date.disabled=status.value==='not_applied';}
+        };
+        dialog.addEventListener('close',()=>{dialog.remove();if(editDialog===dialog)editDialog=null;});dialog.showModal();
+    }
     function repaint(){state?.geojsonLayer?.eachLayer(layer=>{if(layer.feature)layer.setStyle(style(layer.feature));});}
     function update(){
         const options=applicationOptions(input.rows),select=el('application');
         if(!options.some(option=>option.key===application))application=options.find(option=>option.key==='post1')?.key||options[0]?.key||'';
-        if(select){select.innerHTML=options.map(option=>`<option value="${escape(option.key)}">${escape(option.label)}</option>`).join('')||'<option value="">Sem aplicações</option>';select.value=application;select.disabled=input.loading||!!input.error;select.onchange=()=>{application=select.value;revision++;update();repaint();};}
+        if(select){select.innerHTML=options.map(option=>`<option value="${escape(option.key)}">${escape(option.label)}</option>`).join('')||'<option value="">Sem aplicações</option>';select.value=application;select.disabled=input.loading||!!input.error||input.pending;select.onchange=()=>{application=select.value;clearSelection();revision++;update();repaint();};}
         model=build(input.features,input.rows,application);
         const name=options.find(option=>option.key===application)?.label||'Selecione uma aplicação';
         const {scopeName}=scopeDetails(state);
@@ -84,14 +127,17 @@
     }
     function refresh(nextState,data){
         state=nextState;input=data;
+        const nextScope=JSON.stringify([state.currentTab,state.currentSubTab,state.currentAno,state.currentCultura,state.currentFazenda,state.currentGleba,root.portalAccessRole,state.userRole]);
+        if(selectionScope!==nextScope){selectionScope=nextScope;clearSelection();}
+        if(!canExport(state))clearSelection();
         const key=JSON.stringify([state.currentAno,state.currentCultura,state.currentFazenda,state.currentGleba,S.today(),data.rows,data.loading,data.error,data.pending]);
         if(key!==context){context=key;revision++;}
-        update();
+        update();selectionUI();
     }
     function style(feature){
         const p=feature.properties||{},key=O.fieldKey(p.Fazenda,p.Campo);
         const status=input.loading||input.error?'loading':model.fields.find(row=>O.fieldKey(row.feature.properties.Fazenda,row.feature.properties.Campo)===key)?.status||'not_applied';
-        return {color:'#283b50',weight:.9,fillColor:colors[status],fillOpacity:status==='loading'?.18:.95,opacity:1};
+        return {color:selectedFields.has(key)?'#00bfff':'#283b50',weight:selectedFields.has(key)?4:.9,fillColor:colors[status],fillOpacity:status==='loading'?.18:.95,opacity:1};
     }
     function popup(feature){
         const p=feature.properties||{},field=model.fields.find(row=>row.feature.properties.Fazenda===p.Fazenda&&row.feature.properties.Campo===p.Campo);
@@ -145,6 +191,6 @@
             if(status)status.textContent='PDF de 1 página gerado.';
         }catch(error){if(status)status.textContent=error.message;}finally{busy=false;update();}
     }
-    const api=Object.freeze({colors,labels,classify,fieldStatus,summarize,applicationOptions,scopeDetails,build,active,refresh,style,popup,snapshot,filename,render,download});
+    const api=Object.freeze({colors,labels,classify,fieldStatus,summarize,applicationOptions,scopeDetails,build,active,refresh,style,popup,selectFeature,snapshot,filename,render,download});
     if(typeof module!=='undefined'&&module.exports)module.exports=api;root.SpraySummary=api;
 })(typeof window!=='undefined'?window:globalThis);

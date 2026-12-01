@@ -256,7 +256,10 @@
                 selectMound(mound, null, zones.find(f => f.properties.mound_ids.includes(mound.id)));
             };
             document.getElementById('logistics-reload').onclick = () => { resetCache(); refresh(state, fields, false); };
-            if (shouldFitBounds && group.getBounds().isValid()) state.map.fitBounds(group.getBounds(), { padding: [40, 40] });
+            if (shouldFitBounds && group.getBounds().isValid()) {
+                const fit=()=>{if(token!==generation||!active(state))return;state.map.invalidateSize({pan:false});state.map.fitBounds(group.getBounds(),{padding:[40,40],maxZoom:15,animate:false});};
+                fit();setTimeout(fit,120);setTimeout(fit,350);
+            }
         } catch (error) {
             if (token !== generation || !active(state)) return;
             console.error('Falha ao consultar logística:', error);

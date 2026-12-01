@@ -53,7 +53,7 @@
    base=L.geoJSON({type:'FeatureCollection',features:baseFeatures(state,el('year').value)},{renderer,style:{color:'#d7e5dd',weight:1,fillOpacity:.015},onEachFeature(f,l){l.bindTooltip?.(escape(f.properties?.Campo),{className:'aerial-field-label',sticky:true});}});
    if(el('show-boundaries').checked)base.addTo(state.map);
   }
-  function focus(){const b=targetBounds(rows());if(b)state.map.fitBounds(b,{padding:[24,24],maxZoom:15});}
+  function focus(){const b=targetBounds(rows()),map=state.map,scope=epoch;if(!b)return;const fit=()=>{if(!active||state.map!==map||scope!==epoch)return;map.invalidateSize({pan:false});map.fitBounds(b,{padding:[24,24],maxZoom:15,animate:false});};fit();setTimeout(fit,120);setTimeout(fit,350);}
   function options(name,values,selected,label=v=>v){
    const select=el(name);select.replaceChildren();
    for(const value of values){const o=document.createElement('option');o.value=value;o.textContent=label(value);select.append(o);}

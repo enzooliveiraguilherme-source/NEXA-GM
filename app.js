@@ -1068,7 +1068,7 @@ function onEachFeature(feature, layer) {
         }
 
         if (state.currentTab === 'pulverizacao' && window.SprayControl) {
-            window.SprayControl.selectFeature(feature);
+            if(window.SprayControl.selectFeature(feature,e))return;
             layer.closeTooltip();
             layer.bindPopup(window.SprayControl.popup(feature)).openPopup();
             return;
@@ -1277,20 +1277,18 @@ function renderMap(shouldFitBounds = true) {
     window.PlantingMaps?.refreshLabels(state);
     if (state.currentTab === 'colheita') HarvestView.showAll(state);
     
-    if ((shouldFitBounds || state.currentTab === 'pulverizacao') && filteredFeatures.length > 0 && state.currentTab !== 'colheita') {
-        try {
-            state.map.fitBounds(state.geojsonLayer.getBounds(), { padding: [50, 50] });
-        } catch (e) {
-            console.warn('Bounds zoom warning:', e);
-        }
-    }
-
     updatePlanningBannerUI();
-
-    if (state.map) {
-        setTimeout(() => {
-            try { state.map.invalidateSize(); } catch(e){}
-        }, 80);
+    if(state.map){
+        const map=state.map,layer=state.geojsonLayer;
+        const fit=()=>{
+            if(state.geojsonLayer!==layer||state.map!==map)return;
+            map.invalidateSize({pan:false});
+            if(shouldFitBounds&&filteredFeatures.length){
+                const bounds=layer.getBounds();
+                if(bounds.isValid())map.fitBounds(bounds,{padding:[40,40],maxZoom:15,animate:false});
+            }
+        };
+        fit();setTimeout(fit,120);setTimeout(fit,350);
     }
 }
 
@@ -2437,7 +2435,7 @@ function setupEventListeners() {
         window.dispatchEvent(new CustomEvent('geoportal:operation-change'));
 
         try {
-            renderMap((tabKey === 'colheita' && previousTab !== 'colheita') || state.currentSubTab === 'logistica');
+            renderMap(true);
         } catch (e) {
             console.error('Erro ao renderizar mapa ao trocar de aba:', e);
         }

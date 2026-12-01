@@ -37,7 +37,8 @@
         return { color:'#283b50', weight:.9,
             fillColor:colors[status], fillOpacity:status === 'empty' ? .18 : .95, opacity:1 };
     }
-    function selectFeature(feature) {
+    function selectFeature(feature,event) {
+        if(root.SpraySummary?.selectFeature?.(feature,event))return true;
         const p = feature.properties || {};
         selectedField = O.fieldKey(p.Fazenda,p.Campo); selectedRow = '';
         if(!visible.some(row=>row.fieldKey===selectedField)&&all.some(row=>row.fieldKey===selectedField&&!row.deleted)){
@@ -495,5 +496,21 @@
         return {rows,features:[...features],application,applicationLabel,farm:reportFarm,
             filterLabels:wholeFarm?(reportFarm?[`Fazenda: ${reportFarm}`]:[]):state.currentSubTab==='mapa-pulverizacao'?[]:filterLabels};
     }
-    root.SprayControl=Object.freeze({refresh,style,popup,selectFeature,reportData,mapColors:Object.freeze({...colors})});
+    async function saveMapStatus(keys,application,status,date){
+        if(!canEdit()||state.currentSubTab!=='resumo-aplicacao'||busy||loading||error||grid.size||autoError)throw Error('Aguarde os dados e salve as alterações pendentes antes de editar o mapa.');
+        if(!['applied','in_progress','not_applied'].includes(status))throw Error('Escolha um estado válido.');
+        const wanted=new Set(keys),rows=all.filter(row=>wanted.has(row.key)&&O.applicationKey(row)===application&&!row.deleted&&!row.optional);
+        if(!rows.length||rows.length!==wanted.size)throw Error('A aplicação ou os talhões mudaram. Selecione novamente.');
+        const updated=rows.map(row=>{
+            const actual=status==='applied'?(date||row.actual||null):null;
+            const next={...row,actual,completedWithoutDate:status==='applied'&&!actual,
+                started:status==='in_progress'?date:status==='applied'?row.started:null};
+            if(status==='in_progress'&&!date)throw Error('Informe a data de início.');
+            const field=fields.find(field=>field.key===row.fieldKey);O.validate(next,field);if(next.plantingId)linkedPreview(next,field);return next;
+        });
+        busy=true;render();
+        try{await repo().saveBatch(updated,fields);loadedKey='';await load();if(error)throw Error('Salvo no banco, mas não foi possível recarregar. Atualize os dados antes de editar novamente.');}
+        finally{busy=false;render();updateMap();}
+    }
+    root.SprayControl=Object.freeze({refresh,style,popup,selectFeature,saveMapStatus,reportData,mapColors:Object.freeze({...colors})});
 })(typeof window !== 'undefined'?window:globalThis);

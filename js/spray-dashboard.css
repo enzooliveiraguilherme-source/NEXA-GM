@@ -62,3 +62,5 @@
     body.spraying .spray-overview-stage>div:first-child,body.spraying .spray-overview-priorities li { font-size:12px; }
     body.spraying .spray-overview-stage small,body.spraying .spray-overview-breakdown>span { font-size:11px; }
 }
+
+.spray-map-status-dialog{width:min(440px,90vw);max-height:85vh;overflow:auto;border:0;border-radius:16px;padding:24px;color:#102c4d}.spray-map-status-dialog::backdrop{background:#102c4d80}.spray-map-status-dialog label{display:grid;gap:6px;margin:16px 0}.spray-map-status-dialog input,.spray-map-status-dialog select,.spray-map-status-dialog button,#spray-summary-selection button{padding:10px;border:1px solid #b8c9d9;border-radius:8px}.spray-map-status-dialog [role=alert]{color:#b91c1c}
