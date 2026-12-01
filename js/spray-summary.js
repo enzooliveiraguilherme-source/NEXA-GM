@@ -98,7 +98,7 @@
         document.body.appendChild(dialog);const form=dialog.querySelector('form'),status=form.elements.namedItem('status'),date=form.elements.namedItem('date');
         const original=rows.length===1?rows[0]:null;
         if(original){
-            form.querySelector('[data-operation-details]').innerHTML=`<label>Data programada<input name="planned" type="date" value="${escape(original.planned||'')}"></label><label>Produto<input name="product" value="${escape(original.product||'')}"></label><div class="spray-editor-dose"><label>Dose<input name="dose" type="number" min="0" step="any" value="${escape(original.dose??'')}"></label><label>Unidade<input name="doseUnit" value="${escape(original.doseUnit||'L/ha')}"></label></div><label>Responsável<input name="responsible" value="${escape(original.responsible||'')}"></label><label>Observações<textarea name="notes">${escape(original.notes||'')}</textarea></label>`;
+            form.querySelector('[data-operation-details]').innerHTML=`<label>Data programada<input name="planned" type="date" value="${escape(original.planned||'')}"></label>`;
         }
         const statuses=new Set(rows.map(row=>classify(row)));status.value=statuses.size===1?[...statuses][0]:'not_applied';
         function sync(){date.disabled=false;date.required=status.value==='in_progress';if(status.value==='in_progress'&&!date.value)date.value=S.today();}
@@ -110,7 +110,7 @@
         const captured=selectionScope,chosen=application,keys=rows.map(row=>row.key);
         form.onsubmit=async event=>{event.preventDefault();if(!writable()||captured!==selectionScope||chosen!==application)return;
             const buttons=[...dialog.querySelectorAll('button,input,select')];buttons.forEach(button=>button.disabled=true);
-            const changes=original?Object.fromEntries(['planned','product','dose','doseUnit','responsible','notes'].filter(name=>String(original[name]??'')!==form.elements.namedItem(name).value).map(name=>[name,form.elements.namedItem(name).value])):{};
+            const changes=original?Object.fromEntries(['planned'].filter(name=>String(original[name]??'')!==form.elements.namedItem(name).value).map(name=>[name,form.elements.namedItem(name).value])):{};
             try{await root.SprayControl.saveMapStatus(keys,chosen,status.value,date.value,changes);dialog.close();clearSelection();repaint();}
             catch(error){form.querySelector('[role="alert"]').textContent=error.message;}
             finally{buttons.forEach(button=>button.disabled=false);date.disabled=false;}
