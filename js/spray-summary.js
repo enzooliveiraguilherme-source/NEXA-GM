@@ -68,8 +68,8 @@
         if(typeof document==='undefined')return;
         let host=el('selection');
         if(!host){const parent=el('filter-group');if(!parent)return;host=document.createElement('div');host.id='spray-summary-selection';parent.appendChild(host);}
-        host.hidden=!writable();
-        host.innerHTML=selectedFields.size?`<p><strong>${selectedFields.size} talhão(ões) selecionado(s)</strong></p><button type="button" data-summary-edit>Alterar aplicação selecionada</button> <button type="button" data-summary-clear>Limpar seleção</button>`:'<small>Clique no talhão para atualizar esta aplicação. Segure SHIFT para selecionar vários.</small>';
+        host.hidden=!writable()||!selectedFields.size;
+        host.innerHTML=selectedFields.size?`<p><strong>${selectedFields.size} talhão(ões) selecionado(s)</strong></p><button type="button" data-summary-edit>Alterar aplicação selecionada</button> <button type="button" data-summary-clear>Limpar seleção</button>`:'';
         host.querySelector('[data-summary-edit]')?.addEventListener('click',openEditor);
         host.querySelector('[data-summary-clear]')?.addEventListener('click',()=>{clearSelection();repaint();});
     }
@@ -89,17 +89,18 @@
         editDialog?.remove();const dialog=document.createElement('dialog');editDialog=dialog;
         dialog.className='spray-map-status-dialog';
         const label=applicationOptions(input.rows).find(option=>option.key===application)?.label||application;
-        dialog.innerHTML=`<form><h3>${escape(label)}</h3><p>${selectedFields.size} talhão(ões): ${escape([...new Set(rows.map(row=>row.field))].join(', '))}</p><label>Estado da aplicação<select name="status"><option value="not_applied">Não aplicado</option><option value="in_progress">Em andamento</option><option value="applied">Aplicado</option></select></label><label>Data de início ou aplicação (opcional ao aplicar)<input name="date" type="date" max="${S.today()}"></label><p role="alert"></p><button type="submit">Salvar</button> <button type="button" data-cancel>Cancelar</button></form>`;
+        dialog.innerHTML=`<form><h3>${escape(label)}</h3><p>${selectedFields.size} talhão(ões): ${escape([...new Set(rows.map(row=>row.field))].join(', '))}</p><label>Estado da aplicação<select name="status"><option value="not_applied">Não aplicado</option><option value="in_progress">Em andamento</option><option value="applied">Aplicado</option></select></label><label>Data de início ou aplicação<input name="date" type="date" max="${S.today()}"></label><p role="alert"></p><button type="submit">Salvar</button> <button type="button" data-cancel>Cancelar</button></form>`;
         document.body.appendChild(dialog);const form=dialog.querySelector('form'),status=form.elements.status,date=form.elements.date;
         const statuses=new Set(rows.map(row=>classify(row)));status.value=statuses.size===1?[...statuses][0]:'not_applied';
-        function sync(){date.disabled=status.value==='not_applied';date.required=status.value==='in_progress';date.value=status.value==='in_progress'?S.today():'';}
+        function sync(){date.disabled=false;date.required=status.value==='in_progress';if(status.value==='in_progress'&&!date.value)date.value=S.today();}
+        const dates=[...new Set(rows.map(row=>row.actual||row.started||'').filter(Boolean))];if(dates.length===1)date.value=dates[0];
         status.onchange=sync;sync();dialog.querySelector('[data-cancel]').onclick=()=>dialog.close();
         const captured=selectionScope,chosen=application,keys=rows.map(row=>row.key);
         form.onsubmit=async event=>{event.preventDefault();if(!writable()||captured!==selectionScope||chosen!==application)return;
             const buttons=[...dialog.querySelectorAll('button,input,select')];buttons.forEach(button=>button.disabled=true);
             try{await root.SprayControl.saveMapStatus(keys,chosen,status.value,date.value);dialog.close();clearSelection();repaint();}
             catch(error){form.querySelector('[role="alert"]').textContent=error.message;}
-            finally{buttons.forEach(button=>button.disabled=false);date.disabled=status.value==='not_applied';}
+            finally{buttons.forEach(button=>button.disabled=false);date.disabled=false;}
         };
         dialog.addEventListener('close',()=>{dialog.remove();if(editDialog===dialog)editDialog=null;});dialog.showModal();
     }
