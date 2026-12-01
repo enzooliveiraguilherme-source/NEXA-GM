@@ -477,7 +477,23 @@ function getTalhaoRecord(fazenda, campo, ano, cultura, produto, areaTotal = 0) {
 // ==========================================================================
 // CONTROLE DE PERMISSÕES (EDITOR VS VISUALIZADOR)
 // ==========================================================================
+function canAccessSprayDesignerMap() {
+    return window.portalAccessRole === 'projetista';
+}
+
+function updateSprayMapAccess() {
+    const allowed = canAccessSprayDesignerMap();
+    document.querySelectorAll('[data-spray-view="mapa-pulverizacao"]').forEach(button => {
+        button.hidden = !allowed;
+        button.classList.toggle('hidden', !allowed);
+    });
+    if (!allowed && state.currentTab === 'pulverizacao' && state.currentSubTab === 'mapa-pulverizacao') {
+        state.currentSubTab = 'resumo-aplicacao';
+    }
+}
+
 function updateRoleUI() {
+    updateSprayMapAccess();
     const isViewer = (state.userRole === 'viewer');
     window.OperationExport?.updateAccess?.(state);
     if (state.currentTab === 'pulverizacao' && state.geojsonData) window.SprayControl?.refresh(state, state.geojsonData.features.filter(featureMatchesFilters));
@@ -755,6 +771,7 @@ function isCalcarioMode() {
 }
 
 function updateOperationUI() {
+    updateSprayMapAccess();
     const logistics = !!window.FertilizerLogistics?.active(state);
     document.body.classList.toggle('fertilizer-logistics', logistics);
     const plantio = isPlantioMode();
@@ -2346,6 +2363,9 @@ function setupEventListeners() {
 
     function switchMainTab(tabKey, subtabKey = null) {
         if (!tabKey) return;
+        if (tabKey === 'pulverizacao' && subtabKey === 'mapa-pulverizacao' && !canAccessSprayDesignerMap()) {
+            subtabKey = 'resumo-aplicacao';
+        }
 
         if (state.currentTab === 'adubacao' && state.currentProduto !== 'Plantio') {
             state.lastAdubacaoProduto = state.currentProduto;

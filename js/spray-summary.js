@@ -99,7 +99,7 @@
         return `<div class="spray-map-popup"><strong>${escape(p.Campo)} · ${escape(p.Fazenda)}</strong><p>${escape(input.loading?'Carregando aplicações…':input.error||labels[status])}</p>${field?.rows.map(row=>`<div>${escape(row.name)} · ${ha(row.area)}${row.actual?' · '+escape(row.actual.split('-').reverse().join('/')):''}</div>`).join('')||''}</div>`;
     }
     function snapshot(){
-        if(!active(state)||!canExport(state))throw Error('Abra Atualizar Mapa Aplicação no modo Editor para exportar.');
+        if(!active(state)||!canExport(state))throw Error('Abra Andamento da Aplicação no modo Editor para exportar.');
         if(input.loading||input.error||input.pending)throw Error(input.error||'Aguarde a confirmação dos dados da tabela antes de exportar.');
         update();if(!model.totals.plannedArea)throw Error('Não há área programada para esta aplicação.');
         const {scope,scopeName}=scopeDetails(state);
