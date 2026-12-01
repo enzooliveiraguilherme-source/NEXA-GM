@@ -21,20 +21,24 @@
         const start = time(value);
         return start === null ? null : new Date(start + days * DAY).toISOString().slice(0, 10);
     }
-    function validate(plantingDate, actuals = {}, fourth = false, current = today()) {
+    function validate(plantingDate, actuals = {}, fourth = false, current = today(), editedStage = null) {
         if (time(plantingDate) === null) throw Error('Informe uma data de plantio válida no módulo Plantio.');
         if (time(current) === null) throw Error('Data de referência inválida.');
         if (!fourth && actuals.fung4) throw Error('Remova a data realizada do 4º fungicida antes de desativá-lo.');
-        // O histórico pode confirmar aplicações anteriores sem informar suas datas.
-        // Compare as datas conhecidas, sem criar datas fictícias para preencher lacunas.
-        let previous = plantingDate;
+        // Preserve a ordem das datas conhecidas, sem exigir datas fictícias nas lacunas.
+        const dateBR=value=>value.split('-').reverse().join('/');
+        let previous=plantingDate,previousLabel='plantio',previousId=null;
         for (const step of steps.slice(0, fourth ? 6 : 5)) {
             const value = actuals[step.id];
             if (!value) continue;
             if (time(value) === null) throw Error(`${step.short}: informe uma data válida.`);
             if (value > current) throw Error(`${step.short}: a data realizada não pode estar no futuro.`);
-            if (value < previous) throw Error(`${step.short}: a data realizada não pode ser anterior ao plantio ou à aplicação anterior.`);
-            previous = value;
+            if(value<previous){
+                if(editedStage&&editedStage===previousId)throw Error(`O ${step.name} está registrado em ${dateBR(value)}. A data informada para ${previousLabel} (${dateBR(previous)}) não pode ser posterior. Confira as datas antes de salvar.`);
+                if(editedStage===step.id)throw Error(`O ${previousLabel} está registrado em ${dateBR(previous)}. A data informada para ${step.name} (${dateBR(value)}) não pode ser anterior. Confira as datas antes de salvar.`);
+                throw Error(`${step.name} em ${dateBR(value)} não pode ser anterior a ${previousLabel} em ${dateBR(previous)}. Confira as datas antes de salvar.`);
+            }
+            previous=value;previousLabel=step.name;previousId=step.id;
         }
         return true;
     }

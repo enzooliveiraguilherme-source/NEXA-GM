@@ -87,19 +87,27 @@
         const rows=model.rows.filter(row=>selectedFields.has(row.fieldKey||O.fieldKey(row.farm,row.field)));
         if(!rows.length)return;
         editDialog?.remove();const dialog=document.createElement('dialog');editDialog=dialog;
-        dialog.className='spray-map-status-dialog';
+        dialog.className='spray-map-status-dialog spray-planting-dialog';
+        dialog.setAttribute('aria-labelledby','spray-map-editor-title');
         const label=applicationOptions(input.rows).find(option=>option.key===application)?.label||application;
-        dialog.innerHTML=`<form><h3>${escape(label)}</h3><p>${selectedFields.size} talhão(ões): ${escape([...new Set(rows.map(row=>row.field))].join(', '))}</p><label>Estado da aplicação<select name="status"><option value="not_applied">Não aplicado</option><option value="in_progress">Em andamento</option><option value="applied">Aplicado</option></select></label><label>Data de início ou aplicação<input name="date" type="date" max="${S.today()}"></label><p role="alert"></p><button type="submit">Salvar</button> <button type="button" data-cancel>Cancelar</button></form>`;
+        const unique=values=>[...new Set(values.filter(Boolean))].join(', ')||'Não informado';
+        const details=[['FAZENDA',unique(rows.map(row=>row.farm))],['TALHÃO',unique(rows.map(row=>row.field))],['SAFRA',root.formatSeason?root.formatSeason(state.currentAno):({'2026':'25/26','2027':'26/27'}[state.currentAno]||state.currentAno)],['CULTURA',state.currentCultura],['APLICAÇÃO',label],['ÁREA DA APLICAÇÃO',ha(rows.reduce((sum,row)=>sum+(Number(row.area)||0),0))],['PRODUTO',unique(rows.map(row=>row.product))],['DOSE',unique(rows.filter(row=>row.dose!=null&&row.dose!=='').map(row=>row.dose+' '+(row.doseUnit||'L/ha')))]];
+        const choices=[['applied','concluido','Aplicado','100% da aplicação','check','green'],['in_progress','em_andamento','Em andamento','Aplicação iniciada','clock','orange'],['not_applied','nao_iniciado','Não aplicado','Sem execução','xmark','red']];
+        dialog.innerHTML=`<form class="adubacao-modal-card"><header class="modal-header"><div class="modal-title-group"><span class="modal-tag"><i class="fa-solid fa-spray-can" aria-hidden="true"></i> ATUALIZAR PULVERIZAÇÃO</span><h3 id="spray-map-editor-title">${escape(label)}</h3></div><button type="button" class="modal-btn-close" data-close aria-label="Fechar">×</button></header><div class="modal-body"><div class="talhao-cadastral-card">${details.map(([name,value])=>`<div class="cadastral-col"><span class="cadastral-lbl">${escape(name)}</span><strong class="cadastral-val">${escape(value)}</strong></div>`).join('')}</div><div class="form-section-title">SELECIONE O STATUS DA APLICAÇÃO:</div><input type="hidden" name="status"><div class="status-cards-row" role="group" aria-label="Estado da aplicação">${choices.map(([value,key,name,note,icon,color])=>`<button type="button" class="status-card" data-status="${key}" data-spray-status="${value}" aria-pressed="false"><span class="status-card-icon icon-circle-${color}"><i class="fa-solid fa-${icon}" aria-hidden="true"></i></span><span class="status-card-info"><strong class="status-card-name">${name}</strong><span class="status-card-sub">${note}</span></span></button>`).join('')}</div><div class="dynamic-inputs-panel"><div class="form-field-group"><label for="spray-map-editor-date">Data de início ou aplicação</label><input id="spray-map-editor-date" name="date" type="date" max="${S.today()}"></div></div><p class="spray-chronology-error" role="alert" aria-live="assertive"></p><footer class="modal-footer"><button type="button" class="btn-secondary" data-cancel>Cancelar</button><button type="submit" class="btn-primary">Salvar alterações</button></footer></div></form>`;
+
         document.body.appendChild(dialog);const form=dialog.querySelector('form'),status=form.elements.status,date=form.elements.date;
-        const statuses=new Set(rows.map(row=>classify(row)));status.value=statuses.size===1?[...statuses][0]:'not_applied';
-        function sync(){date.disabled=false;date.required=status.value==='in_progress';if(status.value==='in_progress'&&!date.value)date.value=S.today();}
+        const statuses=new Set(rows.map(row=>classify(row)));status.value=statuses.size===1?[...statuses][0]:'';
+        function sync(){date.disabled=false;date.required=status.value==='in_progress';form.querySelector('button[type="submit"]').disabled=!status.value;if(status.value==='in_progress'&&!date.value)date.value=S.today();}
         const dates=[...new Set(rows.map(row=>row.actual||row.started||'').filter(Boolean))];if(dates.length===1)date.value=dates[0];
-        status.onchange=sync;sync();dialog.querySelector('[data-cancel]').onclick=()=>dialog.close();
+        const updateCards=()=>dialog.querySelectorAll('[data-spray-status]').forEach(button=>{const chosen=button.dataset.sprayStatus===status.value;button.classList.toggle('active',chosen);button.setAttribute('aria-pressed',String(chosen));});
+        status.onchange=()=>{sync();updateCards();};
+        dialog.querySelectorAll('[data-spray-status]').forEach(button=>button.onclick=()=>{status.value=button.dataset.sprayStatus;sync();updateCards();});
+        sync();updateCards();dialog.querySelector('[data-cancel]').onclick=()=>dialog.close();dialog.querySelector('[data-close]').onclick=()=>dialog.close();
         const captured=selectionScope,chosen=application,keys=rows.map(row=>row.key);
         form.onsubmit=async event=>{event.preventDefault();if(!writable()||captured!==selectionScope||chosen!==application)return;
             const buttons=[...dialog.querySelectorAll('button,input,select')];buttons.forEach(button=>button.disabled=true);
             try{await root.SprayControl.saveMapStatus(keys,chosen,status.value,date.value);dialog.close();clearSelection();repaint();}
-            catch(error){form.querySelector('[role="alert"]').textContent=error.message;}
+            catch(error){const notice=form.querySelector('[role="alert"]');notice.textContent=error.message;notice.scrollIntoView?.({block:'nearest'});}
             finally{buttons.forEach(button=>button.disabled=false);date.disabled=false;}
         };
         dialog.addEventListener('close',()=>{dialog.remove();if(editDialog===dialog)editDialog=null;});dialog.showModal();
