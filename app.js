@@ -478,7 +478,7 @@ function getTalhaoRecord(fazenda, campo, ano, cultura, produto, areaTotal = 0) {
 // CONTROLE DE PERMISSÕES (EDITOR VS VISUALIZADOR)
 // ==========================================================================
 function canAccessSprayDesignerMap() {
-    return window.portalAccessRole === 'projetista';
+    return ['projetista', 'admin'].includes(window.portalAccessRole);
 }
 
 function updateSprayMapAccess() {
