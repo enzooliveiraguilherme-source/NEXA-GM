@@ -266,7 +266,7 @@ function isOperationalMapMode() {
 }
 
 function isPlantingAnalysisMode() {
-    return state.currentTab === 'plantio' && ['data-estimada-colheita', 'variedades-plantadas'].includes(state.currentSubTab);
+    return state.currentTab === 'plantio' && ['planejamento-plantio', 'data-estimada-colheita', 'variedades-plantadas'].includes(state.currentSubTab);
 }
 
 const TalhaoSelection = {
@@ -847,6 +847,7 @@ function updateOperationUI() {
 
 function getFeatureStyle(feature) {
     if (state.currentTab === 'pulverizacao' && window.SprayControl) return window.SprayControl.style(feature);
+    if (window.PlantingPlanning?.active(state)) return window.PlantingPlanning.style(state, feature);
     if (isPlantingAnalysisMode()) return window.PlantingMaps.style(state, feature);
     if (state.currentTab === 'colheita') {
         const selected = state.harvestSelected === HarvestView.fieldKey(feature);
@@ -914,6 +915,7 @@ function getFeatureStyle(feature) {
 }
 
 function getTalhaoTooltipHtml(feature) {
+    if (window.PlantingPlanning?.active(state)) return window.PlantingPlanning.tooltip(state, feature);
     if (isPlantingAnalysisMode()) return window.PlantingMaps.tooltip(state, feature);
     const p = feature.properties || {};
     const area = p.Area ? parseFloat(p.Area).toFixed(2) : '0.00';
@@ -1072,6 +1074,10 @@ function onEachFeature(feature, layer) {
             if(window.SprayControl.selectFeature(feature,e))return;
             layer.closeTooltip();
             layer.bindPopup(window.SprayControl.popup(feature)).openPopup();
+            return;
+        }
+        if (window.PlantingPlanning?.active(state)) {
+            window.PlantingPlanning.open(state, feature, () => renderMap(false));
             return;
         }
         if (isPlantingAnalysisMode()) {

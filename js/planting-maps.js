@@ -49,7 +49,7 @@
     }
     function refreshLabels(state) {
         clearLabels();
-        if (state.currentTab !== 'plantio' || !state.map || !state.geojsonLayer || !Object.values(labelOptions).some(Boolean)) return;
+        if (root.PlantingPlanning?.active(state) || state.currentTab !== 'plantio' || !state.map || !state.geojsonLayer || !Object.values(labelOptions).some(Boolean)) return;
         labelLayer = L.layerGroup().addTo(state.map);
         const today = new Date();
         state.geojsonLayer.eachLayer(layer => {
@@ -72,7 +72,8 @@
         const controls = document.getElementById('planting-label-controls');
         controls?.classList.toggle('hidden', state.currentTab !== 'plantio');
         if (controls) {
-            controls.hidden = state.currentTab !== 'plantio';
+            controls.hidden = state.currentTab !== 'plantio' || !!root.PlantingPlanning?.active(state);
+            controls.classList.toggle('hidden', controls.hidden);
             if (controls.hidden) controls.open = false;
         }
         if (controls) controls.onchange = event => {
@@ -91,6 +92,7 @@
     function refresh(state, features) {
         clearLabels();
         refreshLabelControls(state);
+        if (root.PlantingPlanning?.active(state)) { root.PlantingPlanning.refresh(state, features); return; }
         indexed = new Map(Object.values(state.cloudStore?.getRecords() || {}).filter(record => record.operationType === 'plantio' || record.produto === 'Plantio')
             .map(record => [F.key(record.fazenda, record.campo, record.ano, record.cultura), record]));
         const summary = document.getElementById('planting-map-summary'), legend = document.getElementById('planting-map-legend');

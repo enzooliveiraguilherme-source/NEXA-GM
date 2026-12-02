@@ -40,6 +40,7 @@
             load,
             getArchivedFields: () => [...archivedFields],
             getRecords: () => ({ ...records }),
+            getPlanDetails: () => Object.values(plans),
             getPlanning: () => Object.fromEntries(Object.entries(plans).map(([key, plan]) => [key, plan.plannedFields.map(field => field.campo)])),
             async saveRecords(input, type) {
                 if (input.some(record => !farms.includes(record.fazenda))) throw new Error('Escolha talhões das fazendas liberadas.');
@@ -54,7 +55,7 @@
                 const key = planKey(context);
                 return write(async () => {
                     const saved = await repository.savePlan({ ...plans[key], ...context,
-                        plannedFields: fields.map(campo => ({ fazenda: context.fazenda, campo })) });
+                        plannedFields: fields.map(field => typeof field === "string" ? { fazenda: context.fazenda, campo: field } : { ...field, fazenda: context.fazenda }) });
                     plans[key] = saved;
                     return saved;
                 });
