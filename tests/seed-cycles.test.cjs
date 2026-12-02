@@ -108,3 +108,15 @@ test('exclusão recusa outros perfis e preserva catálogo quando o banco falha',
     }
     const h=setup();await h.api.load();h.conflict();await assert.rejects(h.api.archive(h.api.rows[0]),/cadastro mudou/);assert.equal(h.F.cycleDays('Olimpo'),114);assert.equal(h.api.isExcluded('Olimpo'),false);
 });
+test('listagem administrativa não cria cópia Soja de uma variedade de Milho',async()=>{
+ const h=setup();await h.api.load();await h.api.save({variety_name:'DKB360 PRO3',culture:'Milho',cycle_days:125});
+ let listed=h.api.entries().filter(row=>row.variety_name==='DKB360 PRO3');assert.equal(listed.length,1);assert.equal(listed[0].culture,'Milho');
+ await h.api.load();listed=h.api.entries().filter(row=>row.variety_name==='DKB360 PRO3');assert.equal(listed.length,1);assert.equal(listed[0].culture,'Milho');
+ await h.api.archive(h.api.rows.find(row=>row.variety_name==='DKB360 PRO3'));assert.equal(h.api.entries().some(row=>row.variety_name==='DKB360 PRO3'),false);
+ assert.equal(h.api.entries(true).filter(row=>row.variety_name==='DKB360 PRO3').length,1);
+});
+test('legado sem cultura segue disponível e culturas reais distintas são preservadas',async()=>{
+ const h=setup();await h.api.load();assert.equal(h.api.entries().find(row=>row.variety_name==='NEO780').culture,'Soja');
+ await h.api.save({variety_name:'Nome compartilhado',culture:'Milho',cycle_days:125});await h.api.save({variety_name:'Nome compartilhado',culture:'Soja',cycle_days:110});
+ assert.deepEqual(Array.from(h.api.entries().filter(row=>row.variety_name==='Nome compartilhado'),row=>row.culture).sort(),['Milho','Soja']);
+});

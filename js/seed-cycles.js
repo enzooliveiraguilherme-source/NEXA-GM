@@ -17,6 +17,11 @@
     function names() {
         return [...new Set([...baseNames, ...rows.map(row => row.variety_name)])].filter(name => !isExcluded(name));
     }
+    function entries(showArchived = false) {
+        const listed=rows.filter(row=>showArchived || !row.archived).map(row=>({...row}));
+        for(const name of baseNames) if(!rows.some(row=>normalized(row.variety_name)===normalized(name))) listed.push({variety_name:name,culture:'Soja',cycle_days:null});
+        return listed;
+    }
     function validate(input) {
         const name = String(input.variety_name || '').trim().replace(/\s+/g, ' ');
         const culture = String(input.culture || '').trim().replace(/\s+/g, ' ');
@@ -83,7 +88,7 @@
         root.dispatchEvent(new CustomEvent('geoportal:seed-cycles-changed'));
         return data;
     }
-    root.SeedCycleCatalog = Object.freeze({ load, save, archive, isExcluded, validate, cultures, get rows() { return rows.map(row => ({ ...row })); },
+    root.SeedCycleCatalog = Object.freeze({ load, save, archive, isExcluded, validate, cultures, entries, get rows() { return rows.map(row => ({ ...row })); },
         get names() { return names(); }, get available() { return available; } });
     document.addEventListener('DOMContentLoaded', async () => {
         if (!await root.portalReady || root.portalAccessRole !== 'admin') return;
@@ -115,8 +120,7 @@
         }
         function render() {
             const body = $('seed-cycles-rows'); body.replaceChildren();
-            const listed = rows.filter(row => !row.archived || archivedToggle.checked);
-            for (const name of names()) if (!rows.some(row => normalized(row.variety_name) === normalized(name) && normalized(row.culture) === 'SOJA')) listed.push({ variety_name: name, culture: 'Soja', cycle_days: null });
+            const listed = entries(archivedToggle.checked);
             const seen = new Set(), filter = $('seed-cycles-search').value.trim().toLocaleLowerCase('pt-BR');
             for (const item of listed.sort((a, b) => a.variety_name.localeCompare(b.variety_name, 'pt-BR') || a.culture.localeCompare(b.culture, 'pt-BR'))) {
                 const key = JSON.stringify([normalized(item.variety_name), normalized(item.culture)]);
