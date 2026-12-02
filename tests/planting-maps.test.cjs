@@ -434,3 +434,10 @@ test('grupos selecionados sobrevivem ao refresh igual, podam-se os removidos e l
     h.state.currentSubTab='variedades-plantadas';h.maps.refresh(h.state,[feature,second]);
     assert.equal(h.elements.get('planting-legend-selection').hidden,true);
 });
+test('milho tem nove cores distintas, fixas e independentes das cores da soja',()=>{
+ const h=harness();const varieties=['AS1838 PRO4','AS1868 PRO4','DKB360 PRO3','P33007 PWU','P35200 PWU','P3845 VYHR','P3889 R','P3898 CV','P39209 PWU'];
+ const colors=varieties.map(name=>h.maps.varietyColor(name,'Milho'));assert.equal(new Set(colors).size,9);
+ varieties.forEach((name,i)=>assert.equal(h.maps.varietyColor(name.toLowerCase().replace(/ /g,'  '),' milho '),colors[i]));
+ assert.equal(h.maps.varietyColor('OLIMPO','Soja'),'#0057D9');assert.equal(h.maps.varietyColor('NEO790','Soja'),'#E52222');
+ assert.equal(h.maps.varietyColor('','Milho'),'#94a3b8');assert.equal(h.maps.varietyColor('Novo híbrido','Milho'),h.maps.varietyColor('Novo híbrido','Milho'));
+});

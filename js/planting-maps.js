@@ -8,6 +8,12 @@
         DAGMA7921: '#9435E8', NEO780: '#FF7900', NEO802: '#00C9D9',
         ITAUBA: '#38C447', TESTES: '#F000B8', NEO700: '#9AD900'
     });
+    const cornVarietyColors = Object.freeze({
+        AS1838PRO4: '#0077B6', AS1868PRO4: '#F28E2B', DKB360PRO3: '#E15759',
+        P33007PWU: '#B07AA1', P35200PWU: '#59A14F', P3845VYHR: '#EDC948',
+        P3889R: '#17BECF', P3898CV: '#D45087', P39209PWU: '#8C564B'
+    });
+    const cornPalette = Object.freeze(Object.values(cornVarietyColors));
     let groups = [], indexed = new Map(), highlightContext = '', ungroupedArea = 0;
     const selectedGroups = new Set();
     const labelOptions = { dap: false, planting: false, harvest: false };
@@ -18,14 +24,17 @@
     const active = state => state.currentTab === 'plantio' && ['data-estimada-colheita', 'variedades-plantadas'].includes(state.currentSubTab);
     const harvesting = state => state.currentSubTab === 'data-estimada-colheita';
     const fieldKey = (state, feature) => F.key(feature.properties.Fazenda, feature.properties.Campo, state.currentAno, state.currentCultura);
-    function varietyColor(variety) {
+    function varietyColor(variety, culture = 'Soja') {
         const key = F.normalize(variety).replace(/\s/g, '');
         if (!key || key === 'NAOINFORMADA') return '#94a3b8';
-        if (Object.hasOwn(varietyColors, key)) return varietyColors[key];
+        const corn = F.normalize(culture) === 'MILHO';
+        const colors = corn ? cornVarietyColors : varietyColors;
+        if (Object.hasOwn(colors, key)) return colors[key];
         // Derive the color from the variety itself, independent of farms and filters.
         let hash = 2166136261;
         for (const char of key) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0;
-        return varietyPalette[hash % varietyPalette.length];
+        const colorsForUnknown = corn ? cornPalette : varietyPalette;
+        return colorsForUnknown[hash % colorsForUnknown.length];
     }
     function row(state, feature) { return F.project(feature, indexed.get(fieldKey(state, feature)), state.currentCultura); }
     function daysAfterPlanting(value, today = new Date()) {
@@ -114,7 +123,7 @@
             current.area += value.plantedArea; collected.set(key, current);
         }
         groups = [...collected.values()].sort((a, b) => (harvesting(state) ? 0 : b.area - a.area) || a.key.localeCompare(b.key)).map((value, index) => ({ ...value,
-            color: harvesting(state) ? palette[index % palette.length] : varietyColor(value.key) }));
+            color: harvesting(state) ? palette[index % palette.length] : varietyColor(value.key, state.currentCultura) }));
         for (const key of selectedGroups) {
             if (key !== '' && !groups.some(group => group.key === key)) selectedGroups.delete(key);
         }

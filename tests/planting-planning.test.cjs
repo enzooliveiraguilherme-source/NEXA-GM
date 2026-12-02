@@ -127,3 +127,8 @@ test('janela permite trocar cultura e atualiza variedades antes de salvar',async
  form.elements.variety.value='HÍBRIDO';form.elements.variety.input();assert.match(dialog.querySelector('#planned-varieties').innerHTML,/seed-suggestion-item/);assert.equal(form.elements.variety.attributes['aria-expanded'],'true');dialog.querySelector('#planned-varieties').onclick({target:{closest(){return {dataset:{variety:'Híbrido milho'}};}}});assert.equal(form.elements.variety.value,'Híbrido milho');assert.equal(form.elements.variety.attributes['aria-expanded'],'false');form.onsubmit({preventDefault(){}});await new Promise(resolve=>setImmediate(resolve));
  assert.equal(h.window.PlantingPlanning.assignment(h.state,feature).culturaPlanejada,'Milho');
 });
+test('planejamento usa a cor da variedade e cultura, com preenchimento sólido',async()=>{
+ const h=harness();await h.store.load();h.window.PlantingMaps.varietyColor=(name,culture)=>name==='DKB360 PRO3'&&culture==='Milho'?'#E15759':'#94a3b8';
+ await h.window.PlantingPlanning.save(h.state,feature,'Milho','DKB360 PRO3');const before=JSON.stringify(h.store.getPlanDetails());
+ const style=h.window.PlantingPlanning.style(h.state,feature);assert.equal(style.fillColor,'#E15759');assert.equal(style.fillOpacity,1);assert.equal(JSON.stringify(h.store.getPlanDetails()),before);
+});

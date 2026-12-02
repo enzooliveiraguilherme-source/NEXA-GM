@@ -21,13 +21,13 @@
         (state.cloudStore?.getPlanDetails?.() || []).filter(row=>row.operationType==='plantio' && row.gleba===scope).forEach(row=>(row.plannedFields || []).forEach(field=>(field.variedadesCadastradas || []).filter(item=>norm(item.culture)===norm(culture)).forEach(item=>add(item.name))));
         return [...names.values()].sort((a,b)=>a.localeCompare(b,'pt-BR'));
     }
-    function color(culture) { return root.PlantingMaps.varietyColor(culture); }
+    function color(variety, culture) { return root.PlantingMaps.varietyColor(variety, culture); }
     const enabled = feature => root.PlantingEligibility?.enabled(feature) !== false;
     function style(state,feature) {
         if(!enabled(feature)) return {color:'#64748b',weight:1,opacity:.6,fillColor:'#94a3b8',fillOpacity:.12,dashArray:'4 4'};
         if(state.plantingEligibilityMode) return {color:'#0369a1',weight:2,opacity:1,fillColor:'#0284c7',fillOpacity:.7,dashArray:null};
         const item=assignment(state,feature);
-        return {color:'#1e293b',weight:1,opacity:1,fillColor:item ? color(item.culturaPlanejada) : '#94a3b8',fillOpacity:item ? .85 : .16,dashArray:null};
+        return {color:'#1e293b',weight:1,opacity:1,fillColor:item ? color(item.variedadePlanejada, item.culturaPlanejada) : '#94a3b8',fillOpacity:item?.variedadePlanejada ? 1 : .16,dashArray:null};
     }
     function tooltip(state,feature) {
         const p=feature.properties,item=assignment(state,feature);
@@ -48,7 +48,7 @@
         legend.classList.remove('hidden');legend.onclick=null;
         const editable=state.userRole==='editor' && ['admin','projetista'].includes(root.portalAccessRole);
         const selection=!!state.plantingEligibilityMode;
-        legend.innerHTML='<h3><i class="fa-solid fa-seedling" aria-hidden="true"></i> Culturas e variedades</h3>'+[...groups.values()].sort((a,b)=>b.area-a.area).map(g=>`<div class="planting-map-legend-row"><i style="background:${color(g.culture)}"></i><span>${esc(g.culture)}${g.variety ? ' · '+esc(g.variety) : ''}</span><b>${ha(g.area)}</b></div>`).join('')+`<p>Habilitados sem variedade definida: <strong>${ha(Math.max(0,enabledArea-planned))}</strong></p>`;
+        legend.innerHTML='<h3><i class="fa-solid fa-seedling" aria-hidden="true"></i> Culturas e variedades</h3>'+[...groups.values()].sort((a,b)=>b.area-a.area).map(g=>`<div class="planting-map-legend-row"><i style="background:${color(g.variety, g.culture)}"></i><span>${esc(g.culture)}${g.variety ? ' · '+esc(g.variety) : ''}</span><b>${ha(g.area)}</b></div>`).join('')+`<p>Habilitados sem variedade definida: <strong>${ha(Math.max(0,enabledArea-planned))}</strong></p>`;
         if(summary){
             summary.classList.remove('hidden');
             summary.setAttribute('aria-label','Resumo do planejamento de plantio');
