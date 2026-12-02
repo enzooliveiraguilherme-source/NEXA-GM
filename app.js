@@ -1574,28 +1574,17 @@ const AdubacaoModal = {
 
     populateVariedadeSuggestions(filterText = '') {
         if (!this.elements.listaVariedadesSemente) return;
-        const variedades = new Set();
-
-        (window.SeedCycleCatalog?.rows || []).forEach(row => {
-            if (!row.archived && SharedSeedCatalog.normalize(row.culture) === SharedSeedCatalog.normalize(state.currentCultura)) variedades.add(row.variety_name);
-        });
-
-        state.sharedSeedVarieties.forEach(variedade => {
-            if (variedade && String(variedade).trim()) variedades.add(String(variedade).trim());
-        });
-
-        if (state.geojsonData && Array.isArray(state.geojsonData.features)) {
-            state.geojsonData.features.forEach(feature => {
-                const variedade = feature.properties && feature.properties.Variedade;
-                if (variedade && String(variedade).trim()) variedades.add(String(variedade).trim());
+        const variedades = new Set(window.PlantingPlanning?.varieties(state, state.currentCultura) || []);
+        // Preserve the original soybean catalogue; other cultures use their own registrations.
+        if (SharedSeedCatalog.normalize(state.currentCultura) === 'soja') {
+            const catalog = [...(window.SeedCycleCatalog?.rows || [])];
+            Object.values(getAllRecords()).filter(row=>row.variedadeSemente).forEach(row=>catalog.push({variety_name:row.variedadeSemente,culture:row.cultura}));
+            (state.cloudStore?.getPlanDetails?.() || []).filter(row=>row.operationType==='plantio' && row.gleba===window.PlantingPlanning?.scope).forEach(row=>(row.plannedFields || []).forEach(field=>catalog.push({variety_name:field.variedadePlanejada,culture:field.culturaPlanejada})));
+            state.sharedSeedVarieties.forEach(name => {
+                const registered = catalog.filter(row => SharedSeedCatalog.normalize(row.variety_name) === SharedSeedCatalog.normalize(name));
+                if (!registered.length || registered.some(row => SharedSeedCatalog.normalize(row.culture) === 'soja')) variedades.add(name);
             });
         }
-
-        Object.values(getAllRecords()).forEach(record => {
-            if (record && record.variedadeSemente && String(record.variedadeSemente).trim()) {
-                variedades.add(String(record.variedadeSemente).trim());
-            }
-        });
 
         const normalizedFilter = SharedSeedCatalog.normalize(filterText).normalize('NFD').replace(/[\u0300-\u036f\s]/g, '');
         const unique = new Map();

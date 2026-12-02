@@ -4,13 +4,15 @@ function harness(){
     const events={};
     const document={addEventListener(){},createElement(){return {dataset:{},setAttribute(){},textContent:''};}};
     const catalog={rows:[{variety_name:'NEO 780',culture:'Soja',archived:false},{variety_name:'TESTE',culture:'Soja',archived:true}],names:['NEO 780'],isExcluded:(name,culture)=>culture==='Soja'&&String(name).replace(/\s/g,'').toUpperCase()==='TESTE'};
-    const context=vm.createContext({document,window:{SeedCycleCatalog:catalog,addEventListener:(name,fn)=>{events[name]=fn;}},console});
+    const window={SeedCycleCatalog:catalog,PlantingMaps:{varietyColor:()=>'#123456'},addEventListener:(name,fn)=>{events[name]=fn;}};
+    const context=vm.createContext({document,window,console});
+    vm.runInContext(fs.readFileSync(require.resolve('../js/planting-planning.js'),'utf8'),context);
     vm.runInContext(fs.readFileSync(require.resolve('../app.js'),'utf8'),context);
     const api=vm.runInContext('({state,AdubacaoModal})',context);
     api.state.currentTab='plantio';api.state.currentCultura='Soja';api.state.sharedSeedVarieties=['TESTE','NEO780','Olimpo'];
     api.state.geojsonData={features:[{properties:{Variedade:'teste'}},{properties:{Variedade:'NEO 780'}}]};
     const records={old:{variedadeSemente:'TESTE'},other:{variedadeSemente:'NEO780'}};
-    api.state.cloudStore={getRecords:()=>records};api.AdubacaoModal.elements.listaVariedadesSemente=list;
+    api.state.cloudStore={getRecords:()=>records,getPlanDetails:()=>[]};api.AdubacaoModal.elements.listaVariedadesSemente=list;
     return {...api,list,records,catalog,events};
 }
 test('variedade excluída não reaparece pelas fontes compartilhada, mapa ou execução antiga',()=>{
@@ -36,4 +38,15 @@ test('evento de exclusão atualiza sugestões de um formulário já aberto',()=>
     const h=harness();h.AdubacaoModal.currentFeature={};
     h.events['geoportal:seed-cycles-changed']();
     assert.deepEqual(h.list.children.map(row=>row.dataset.value),['NEO 780','Olimpo']);
+});
+test('integra sugestões do planejamento com o formulário de plantio da cultura ativa',()=>{
+    const h=harness();
+    h.state.cloudStore.getPlanDetails=()=>[{operationType:'plantio',gleba:'PLANEJAMENTO_VISUAL',plannedFields:[
+        {culturaPlanejada:'Soja',variedadePlanejada:'Soja do planejamento'},
+        {culturaPlanejada:'Milho',variedadePlanejada:'Milho de outra cultura'}
+    ]}];
+    h.AdubacaoModal.populateVariedadeSuggestions();
+    const values=h.list.children.map(row=>row.dataset.value);
+    assert.ok(values.includes('Soja do planejamento'));
+    assert.ok(!values.includes('Milho de outra cultura'));
 });

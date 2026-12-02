@@ -7,11 +7,11 @@ const planningSource = fs.readFileSync(require.resolve('../js/planting-planning.
 const storeSource = fs.readFileSync(require.resolve('../js/operations/cloud-store.js'), 'utf8');
 const feature = { properties: { Fazenda: 'FE', Campo: 'FE 01', Area: 12.5 } };
 
-function harness({ plans = [], role = 'projetista', userRole = 'editor' } = {}) {
+function harness({ plans = [], records = [], seedCycles = [], role = 'projetista', userRole = 'editor' } = {}) {
     const calls = [];
     const savedPlans = [...plans];
     const repository = {
-        async listFields() { return [feature]; }, async listFarmRecords() { return []; },
+        async listFields() { return [feature]; }, async listFarmRecords() { return records; },
         async listFarmPlans() { return savedPlans; },
         async savePlan(plan) {
             calls.push(structuredClone(plan));
@@ -23,7 +23,7 @@ function harness({ plans = [], role = 'projetista', userRole = 'editor' } = {}) 
     };
     const elements = new Map();
     const document = { getElementById(id) { return elements.get(id) || null; } };
-    const window = { portalAccessRole: role, PlantingMaps: { varietyColor: () => '#123456' }, GeoOperations: { createRepository: () => repository } };
+    const window = { portalAccessRole: role, SeedCycleCatalog: { rows: seedCycles, isExcluded: () => false }, PlantingMaps: { varietyColor: () => '#123456' }, GeoOperations: { createRepository: () => repository } };
     const context = vm.createContext({ window, document, console, Date, Map, Set, Object, String, Number, structuredClone,
         document: { ...document, createElement(tag) { return makeDialog(); }, body: { append() {} } } });
     vm.runInContext(storeSource, context);
@@ -39,14 +39,47 @@ function makeDialog() {
     return element;
 }
 
-test('salva cultura planejada diferente do filtro e mant�m variedade e demais talh�es', async () => {
-    const other = { operationType: 'plantio', fazenda: 'FE', gleba: 'PLANEJAMENTO_VISUAL', ano: '2026', cultura: 'Soja', produto: 'Plantio', plannedFields: [{ fazenda: 'FE', campo: 'FE 02', culturaPlanejada: 'Milho', variedadePlanejada: 'H�brido B' }] };
+test('salva cultura planejada diferente do filtro e mantém variedade e demais talhões', async () => {
+    const other = { operationType: 'plantio', fazenda: 'FE', gleba: 'PLANEJAMENTO_VISUAL', ano: '2026', cultura: 'Soja', produto: 'Plantio', plannedFields: [{ fazenda: 'FE', campo: 'FE 02', culturaPlanejada: 'Milho', variedadePlanejada: 'Híbrido B' }] };
     const h = harness({ plans: [other] }); await h.store.load();
-    await h.window.PlantingPlanning.save(h.state, feature, 'Milho', 'H�brido A');
+    await h.window.PlantingPlanning.save(h.state, feature, 'Milho', 'Híbrido A');
     const saved = h.store.getPlanDetails().find(p => p.cultura === 'Soja');
     assert.equal(saved.gleba, 'PLANEJAMENTO_VISUAL');
-    assert.deepEqual(saved.plannedFields.map(p => [p.campo, p.culturaPlanejada, p.variedadePlanejada]), [['FE 02', 'Milho', 'H�brido B'], ['FE 01', 'Milho', 'H�brido A']]);
+    assert.deepEqual(saved.plannedFields.map(p => [p.campo, p.culturaPlanejada, p.variedadePlanejada]), [['FE 02', 'Milho', 'Híbrido B'], ['FE 01', 'Milho', 'Híbrido A']]);
     assert.equal(h.calls[0].cultura, 'Soja');
+});
+
+test('variedades sugeridas persistem após salvar e recarregar planos, filtradas pela cultura planejada', async () => {
+    const h = harness({
+        records: [
+            { operationType: 'plantio', fazenda: 'FE', campo: 'FE 01', ano: '2026', cultura: 'Milho', produto: 'Plantio', variedadeSemente: 'Milho do registro' },
+            { operationType: 'plantio', fazenda: 'FE', campo: 'FE 01', ano: '2026', cultura: 'Soja', produto: 'Plantio', variedadeSemente: 'Soja do registro' }
+        ],
+        seedCycles: [
+            { culture: 'Milho', variety_name: 'Milho do ciclo ativo', archived: false },
+            { culture: 'Milho', variety_name: 'Milho arquivado', archived: true },
+            { culture: 'Soja', variety_name: 'Soja do ciclo ativo', archived: false }
+        ]
+    });
+    await h.store.load();
+    await h.window.PlantingPlanning.save(h.state, feature, 'Milho', 'Milho do plano');
+    await h.window.PlantingPlanning.save(h.state, feature, 'Milho', 'Milho substituto');
+    await h.window.PlantingPlanning.save(h.state, feature, '', '', true);
+
+    const reloadedStore = h.window.GeoCloudStore.create({}, 'FE');
+    await reloadedStore.load();
+    h.state.cloudStore = reloadedStore;
+    const milho = h.window.PlantingPlanning.varieties(h.state, 'Milho');
+    assert.ok(milho.includes('Milho do plano'));
+    assert.ok(milho.includes('Milho do registro'));
+    assert.ok(milho.includes('Milho do ciclo ativo'));
+    assert.ok(milho.includes('Milho do plano'));
+    assert.ok(milho.includes('Milho substituto'));
+    assert.ok(!milho.includes('Milho arquivado'));
+    assert.ok(!milho.some(name => name.startsWith('Soja')));
+    const soja = h.window.PlantingPlanning.varieties(h.state, 'Soja');
+    assert.deepEqual(Array.from(soja), ['Soja do ciclo ativo', 'Soja do registro']);
+    assert.equal(h.window.PlantingPlanning.assignment(h.state, feature), undefined);
 });
 
 test('plano visual isola safra, cultura e fazenda no armazenamento', async () => {
@@ -59,17 +92,20 @@ test('plano visual isola safra, cultura e fazenda no armazenamento', async () =>
     await assert.rejects(h.store.savePlan({ operationType:'plantio', fazenda:'PA', gleba:'PLANEJAMENTO_VISUAL', ano:'2026', cultura:'Soja', produto:'Plantio' }, []), /fazendas liberadas/);
 });
 
-test('remover apaga somente o talh�o escolhido e conserva os demais planejamentos', async () => {
+test('remover apaga somente o talhão escolhido e conserva os demais planejamentos', async () => {
     const plan = { operationType:'plantio', fazenda:'FE', gleba:'PLANEJAMENTO_VISUAL', ano:'2026', cultura:'Soja', produto:'Plantio', plannedFields:[
         {fazenda:'FE',campo:'FE 01',culturaPlanejada:'Milho',variedadePlanejada:'A'}, {fazenda:'FE',campo:'FE 02',culturaPlanejada:'Soja',variedadePlanejada:'B'}] };
     const h=harness({plans:[plan]}); await h.store.load();
     await h.window.PlantingPlanning.save(h.state,feature,'','',true);
-    assert.deepEqual(h.store.getPlanDetails()[0].plannedFields.map(p=>p.campo),['FE 02']);
+    assert.deepEqual(h.store.getPlanDetails()[0].plannedFields.map(p=>p.campo),['FE 02','FE 01']);
+    assert.equal(h.window.PlantingPlanning.assignment(h.state, feature), undefined);
+    assert.equal(h.window.PlantingPlanning.varieties(h.state, 'Milho').includes('A'), true);
+    assert.equal(h.window.PlantingPlanning.assignment(h.state, { properties: { Fazenda:'FE', Campo:'FE 02' } }).culturaPlanejada, 'Soja');
 });
 
-test('viewer n�o pode gravar e consulta tooltip sem datas com texto escapado', async () => {
+test('viewer não pode gravar e consulta tooltip sem datas com texto escapado', async () => {
     const h=harness({role:'visualizador',userRole:'visualizador'}); await h.store.load();
-    await assert.rejects(h.window.PlantingPlanning.save(h.state,feature,'Soja','V'), /perfil n�o permite editar/);
+    await assert.rejects(h.window.PlantingPlanning.save(h.state,feature,'Soja','V'), /perfil não permite editar/);
     const malicious={properties:{Fazenda:'<img src=x>',Campo:'<svg onload=alert(1)>',Area:1}};
     const html=h.window.PlantingPlanning.tooltip(h.state,malicious);
     assert.match(html,/&lt;svg/); assert.match(html,/&lt;img/); assert.doesNotMatch(html,/<svg|<img/);
