@@ -22,7 +22,10 @@
         return [...names.values()].sort((a,b)=>a.localeCompare(b,'pt-BR'));
     }
     function color(culture) { return root.PlantingMaps.varietyColor(culture); }
+    const enabled = feature => root.PlantingEligibility?.enabled(feature) !== false;
     function style(state,feature) {
+        if(!enabled(feature)) return {color:'#64748b',weight:1,opacity:.6,fillColor:'#94a3b8',fillOpacity:.12,dashArray:'4 4'};
+        if(state.plantingEligibilityMode) return {color:'#0369a1',weight:2,opacity:1,fillColor:'#0284c7',fillOpacity:.7,dashArray:null};
         const item=assignment(state,feature);
         return {color:'#1e293b',weight:1,opacity:1,fillColor:item ? color(item.culturaPlanejada) : '#94a3b8',fillOpacity:item ? .85 : .16,dashArray:null};
     }
@@ -34,15 +37,27 @@
         const summary=document.getElementById('planting-map-summary'),legend=document.getElementById('planting-map-legend');
         summary?.classList.add('hidden');
         if(!legend)return;
-        const groups=new Map();let total=0,planned=0;
+        const groups=new Map();let total=0,planned=0,enabledArea=0,enabledCount=0;
         features.forEach(feature=>{
             const area=Number(feature.properties.Area)||0,item=assignment(state,feature);total+=area;
+            if(!enabled(feature))return;enabledArea+=area;enabledCount++;
             if(!item)return;planned+=area;
             const key=JSON.stringify([item.culturaPlanejada,item.variedadePlanejada || '']);
             const value=groups.get(key)||{culture:item.culturaPlanejada,variety:item.variedadePlanejada,area:0};value.area+=area;groups.set(key,value);
         });
         legend.classList.remove('hidden');legend.onclick=null;
         legend.innerHTML='<h3>Planejamento de plantio</h3><p>Área planejada: <strong>'+ha(planned)+'</strong></p>'+[...groups.values()].sort((a,b)=>b.area-a.area).map(g=>`<div class="planting-map-legend-row"><i style="background:${color(g.culture)}"></i><span>${esc(g.culture)}${g.variety ? ' · '+esc(g.variety) : ''}</span><b>${ha(g.area)}</b></div>`).join('')+`<p>Sem planejamento: <strong>${ha(Math.max(0,total-planned))}</strong></p><p>${state.userRole==='editor' ? 'Clique em um talhão para definir a cultura e a variedade previstas.' : 'Clique em um talhão para consultar o planejamento.'}</p>`;
+        const controls=document.createElement('div');
+        controls.innerHTML=`<p><strong>Habilitados no andamento: ${enabledCount} talhões · ${ha(enabledArea)}</strong></p><p>Desabilitados: ${ha(Math.max(0,total-enabledArea))}. Os lançamentos existentes ficam preservados.</p>`;
+        if(state.userRole==='editor' && ['admin','projetista'].includes(root.portalAccessRole)){
+            const button=document.createElement('button');button.type='button';button.className='operation-export-trigger';
+            button.textContent=state.plantingEligibilityMode ? 'Concluir seleção de talhões' : 'Habilitar / desabilitar talhões';
+            button.setAttribute('aria-pressed',String(!!state.plantingEligibilityMode));
+            button.onclick=()=>{state.plantingEligibilityMode=!state.plantingEligibilityMode;refresh(state,features);state.geojsonLayer?.eachLayer(layer=>{if(layer.feature)layer.setStyle(style(state,layer.feature));});};
+            controls.append(button);
+            if(state.plantingEligibilityMode){const hint=document.createElement('p');hint.textContent='Clique no talhão: azul habilitado; cinza desabilitado. A seleção é salva automaticamente para esta safra e cultura.';controls.append(hint);}
+        }
+        legend.prepend(controls);
     }
     async function save(state,feature,culture,variety,remove=false) {
         if(state.userRole!=='editor' || !['admin','projetista'].includes(root.portalAccessRole)) throw Error('Seu perfil não permite editar o planejamento.');
@@ -59,6 +74,11 @@
         await state.cloudStore.savePlan({operationType:'plantio',fazenda:p.Fazenda,gleba:scope,ano:state.currentAno,cultura:state.currentCultura,produto:'Plantio'},fields);
     }
     function open(state,feature,rerender) {
+        if(state.plantingEligibilityMode && state.userRole==='editor' && ['admin','projetista'].includes(root.portalAccessRole)){
+            if(state.plantingEligibilityPending)return;
+            state.plantingEligibilityPending=true;
+            Promise.resolve(root.PlantingEligibility?.toggle(feature)).then(rerender).catch(error=>root.alert(error.message)).finally(()=>{state.plantingEligibilityPending=false;});return;
+        }
         if(state.userRole!=='editor' || !['admin','projetista'].includes(root.portalAccessRole)) {
             const layer=state.geojsonLayer?.getLayers().find(l=>l.feature===feature);
             layer?.bindPopup(tooltip(state,feature)).openPopup();return;

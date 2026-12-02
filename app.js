@@ -301,6 +301,10 @@ const TalhaoSelection = {
     }
 };
 
+function plantingProgressIncludes(feature) {
+    return state.currentTab !== 'plantio' || state.currentSubTab !== 'mapa-plantio' || window.PlantingEligibility.enabled(feature);
+}
+
 function featureMatchesFilters(feature) {
     const properties = feature && feature.properties ? feature.properties : {};
     const matchesFazenda = state.currentFazenda === 'ALL' || properties.Fazenda === state.currentFazenda;
@@ -376,6 +380,10 @@ const PlanningManager = {
     },
 
     isTalhaoPlanned(fazenda, campo, ano, cultura, produto) {
+        if(state.currentTab==='plantio' && ano===state.currentAno && cultura===state.currentCultura){
+            const feature=state.geojsonData?.features.find(f=>f.properties.Fazenda===fazenda && f.properties.Campo===campo);
+            if(feature)return window.PlantingEligibility.enabled(feature);
+        }
         const planned = this.getPlannedFields(fazenda, ano, cultura, produto);
         return planned.includes(campo);
     },
@@ -403,6 +411,22 @@ const PlanningManager = {
         return this.setPlannedFields(fazenda, ano, cultura, produto, []);
     }
 };
+
+window.PlantingEligibility = Object.freeze({
+    enabled(feature) {
+        const p=feature.properties,all=PlanningManager.getAllPlanning();
+        const list=gleba=>all[PlanningManager.getKey(p.Fazenda,state.currentAno,state.currentCultura,'Plantio',gleba)];
+        for(const gleba of ['PLANTIO_HABILITACAO',p.Gleba || 'ALL','ALL']){const fields=list(gleba);if(Array.isArray(fields))return fields.includes(p.Campo);}
+        return true;
+    },
+    async toggle(feature) {
+        if(state.userRole!=='editor' || !['admin','projetista'].includes(window.portalAccessRole) || !window.PlantingPlanning?.active(state))return;
+        const p=feature.properties;
+        const fields=[...new Set(state.geojsonData.features.filter(f=>f.properties.Fazenda===p.Fazenda && (f.properties.Campo===p.Campo ? !this.enabled(f) : this.enabled(f))).map(f=>f.properties.Campo))];
+        await state.cloudStore.savePlan({operationType:'plantio',fazenda:p.Fazenda,gleba:'PLANTIO_HABILITACAO',ano:state.currentAno,cultura:state.currentCultura,produto:'Plantio'},fields);
+        updateMapStylesAndKPIs();
+    }
+});
 
 function loadListsFromStorage() {
     try {
@@ -771,6 +795,10 @@ function updateOperationUI() {
     const analysis = isPlantingAnalysisMode();
     const harvest = state.currentTab === 'colheita';
     const plantingTab = state.currentTab === 'plantio';
+    document.getElementById('calcario-mode-container')?.classList.toggle('hidden', plantingTab);
+    if (plantingTab) state.operationalMode = 'aplicacao';
+    document.getElementById('btn-mode-aplicacao')?.classList.toggle('active',state.operationalMode==='aplicacao');
+    document.getElementById('btn-mode-planejamento')?.classList.toggle('active',state.operationalMode==='planejamento');
     document.body.classList.toggle('planting-view', plantingTab);
     const labelControls = document.getElementById('planting-label-controls');
     if (labelControls) {
@@ -1192,7 +1220,7 @@ function renderMap(shouldFitBounds = true) {
         return;
     }
     if (state.currentTab === 'colheita') HarvestView.refreshFilters(state);
-    const filteredFeatures = activeData.features.filter(featureMatchesFilters);
+    const filteredFeatures = activeData.features.filter(featureMatchesFilters).filter(plantingProgressIncludes);
     window.PlantingMaps?.refresh(state, filteredFeatures);
     window.SprayControl?.refresh(state, filteredFeatures);
     if (window.FertilizerLogistics?.active(state)) {
@@ -1673,7 +1701,7 @@ const AdubacaoModal = {
                 dataPlantio: common('dataPlantio'), percentualRealizado: common('percentualRealizado'), areaRealizada: '', historico: []
             };
         }
-        const variedadeSemente = this.currentRecord.variedadeSemente || p.Variedade || '';
+        const variedadeSemente = this.currentRecord.variedadeSemente || (isPlantioMode() ? window.PlantingPlanning?.assignment(state,feature)?.variedadePlanejada : '') || p.Variedade || '';
         const dataPlantio = this.currentRecord.dataPlantio || '';
 
         state.selectedFeature = feature;
@@ -2367,6 +2395,8 @@ function setupEventListeners() {
         }
         const previousTab = state.currentTab;
         state.currentTab = tabKey;
+        state.plantingEligibilityMode = false;
+        if (tabKey === 'plantio') state.operationalMode = 'aplicacao';
         sprayingGroup?.classList.toggle('expanded',tabKey==='pulverizacao');
         if (tabKey === 'colheita' && previousTab !== 'colheita') {
             state.currentFazenda = 'ALL';
@@ -2512,6 +2542,7 @@ function setupEventListeners() {
 
     if (btnModePlanejamento) {
         btnModePlanejamento.addEventListener('click', () => {
+            if (state.currentTab === 'plantio') return;
             state.operationalMode = 'planejamento';
             TalhaoSelection.clear();
             btnModePlanejamento.classList.add('active');
