@@ -60,11 +60,11 @@ const state = {
 // Os limites de uma safra/operação não substituem o cadastro das demais.
 function contextualFieldData(data, context) {
     if (!data) return data;
-    const matches = scope => scope.operationType === context.currentTab && String(scope.ano) === String(context.currentAno);
+    const matches = scope => scope.operationType === context.currentTab && String(scope.ano) === String(context.currentAno) && (!scope.cultureScope || String(scope.cultureScope).trim().toUpperCase() === String(context.currentCultura).trim().toUpperCase());
     return { ...data, features: data.features.flatMap(feature => {
         const properties = feature.properties || {};
         if (properties.MapOnlyContexts && !properties.MapOnlyContexts.some(matches)) return [];
-        const override = properties.MapContexts?.find(matches);
+        const override = properties.MapContexts?.find(scope => scope.cultureScope && matches(scope)) || properties.MapContexts?.find(matches);
         if (override?.hidden) return [];
         if (!override?.geometry) return [feature];
         return [{ ...feature, geometry: override.geometry, properties: { ...properties, Area: override.area } }];
