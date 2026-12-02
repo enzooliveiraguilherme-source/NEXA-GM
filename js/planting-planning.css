@@ -33,3 +33,11 @@
 #planting-planning-dialog button[type=submit]{background:#f57d2c;color:white;border-color:#f57d2c;font-weight:600}
 #planting-planning-dialog .planning-message{color:#b33d30}
 @media(max-width:760px){.planting-map-summary:has(.planting-plan-panel){width:auto;max-width:none;padding:0}.planting-plan-panel{padding:16px}.planting-plan-metric>strong{font-size:19px}#planting-planning-dialog{padding:18px!important}}
+#planting-planning-dialog .planning-seed-combobox{position:relative;font-weight:400}
+#planting-planning-dialog .planning-seed-input{display:flex;align-items:stretch;border:1px solid #cbd5e1;border-radius:8px;background:#fff;overflow:hidden}
+#planting-planning-dialog .planning-seed-input:focus-within{border-color:#f57d2c;box-shadow:0 0 0 2px #f57d2c22}
+#planting-planning-dialog .planning-seed-input input{border:0!important;box-shadow:none;outline:none;min-width:0;flex:1}
+#planting-planning-dialog [data-seed-toggle]{display:grid;place-items:center;flex:0 0 40px;min-width:40px;padding:0;border:0;border-left:1px solid #e5edf2;border-radius:0;background:#f4f9fc;color:#187349;cursor:pointer}
+#planting-planning-dialog .seed-suggestions{position:static;max-height:210px;overflow-y:auto;margin-top:6px;padding:5px;border:1px solid #d6e3ed;border-radius:9px;background:#fff;box-shadow:0 4px 12px #102c4d12}
+#planting-planning-dialog .seed-suggestion-item{background:#fff;color:#173e5a;border:0;border-radius:6px;min-height:40px;font:inherit;font-size:12px;text-align:left;padding:10px;cursor:pointer}
+#planting-planning-dialog .seed-suggestion-item:hover,#planting-planning-dialog .seed-suggestion-item:focus-visible{background:#edf9f0;color:#087b5a;outline:2px solid #c7ebd4;outline-offset:-2px}

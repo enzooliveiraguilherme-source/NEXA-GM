@@ -35,11 +35,11 @@ function harness({ plans = [], records = [], seedCycles = [], role = 'projetista
 }
 function makeDialog() {
     const handlers={},nodes=new Map();
-    const field=value=>({value,required:false,addEventListener(name,fn){this[name]=fn;}});
+    const field=value=>({value,required:false,attributes:{},setAttribute(k,v){this.attributes[k]=v;},getAttribute(k){return this.attributes[k];},focus(){},addEventListener(name,fn){this[name]=fn;}});
     const form={elements:{culture:field('Soja'),otherCulture:field(''),variety:field('')}};
     const element={style:{},className:'',innerHTML:'',addEventListener(name,fn){handlers[name]=fn;},querySelector(selector){
         if(selector==='form')return form;
-        if(!nodes.has(selector))nodes.set(selector,{onclick:null,textContent:'',innerHTML:'',hidden:true,classList:{toggle(){}}});return nodes.get(selector);
+        if(!nodes.has(selector))nodes.set(selector,{onclick:null,textContent:'',innerHTML:'',hidden:true,attributes:{},setAttribute(k,v){this.attributes[k]=v;},addEventListener(name,fn){this[name]=fn;},classList:{toggle(){}}});return nodes.get(selector);
     },querySelectorAll(){return [];},showModal(){},close(){handlers.close?.();},remove(){}};
     return element;
 }
@@ -121,9 +121,9 @@ test('viewer não pode gravar e consulta tooltip sem datas com texto escapado', 
 test('janela permite trocar cultura e atualiza variedades antes de salvar',async()=>{
  const h=harness({seedCycles:[{culture:'Milho',variety_name:'Híbrido milho',archived:false},{culture:'Feijão',variety_name:'Feijão teste',archived:false}]});await h.store.load();
  h.window.PlantingPlanning.open(h.state,feature,()=>{});const dialog=h.dialogs.at(-1),form=dialog.querySelector('form');
- assert.match(dialog.innerHTML,/<select name="culture"/);assert.match(dialog.innerHTML,/Feijão/);assert.match(dialog.innerHTML,/Gergelim/);
+ assert.doesNotMatch(dialog.innerHTML,/<datalist|list="planned-varieties"/);assert.match(dialog.innerHTML,/role="listbox"/);assert.match(dialog.innerHTML,/<select name="culture"/);assert.match(dialog.innerHTML,/Feijão/);assert.match(dialog.innerHTML,/Gergelim/);
  form.elements.variety.value='Variedade antiga';form.elements.culture.value='Milho';form.elements.culture.change();
  assert.equal(form.elements.variety.value,'');assert.match(dialog.querySelector('#planned-varieties').innerHTML,/Híbrido milho/);assert.doesNotMatch(dialog.querySelector('#planned-varieties').innerHTML,/Feijão teste/);
- form.elements.variety.value='Híbrido milho';form.onsubmit({preventDefault(){}});await new Promise(resolve=>setImmediate(resolve));
+ form.elements.variety.value='HÍBRIDO';form.elements.variety.input();assert.match(dialog.querySelector('#planned-varieties').innerHTML,/seed-suggestion-item/);assert.equal(form.elements.variety.attributes['aria-expanded'],'true');dialog.querySelector('#planned-varieties').onclick({target:{closest(){return {dataset:{variety:'Híbrido milho'}};}}});assert.equal(form.elements.variety.value,'Híbrido milho');assert.equal(form.elements.variety.attributes['aria-expanded'],'false');form.onsubmit({preventDefault(){}});await new Promise(resolve=>setImmediate(resolve));
  assert.equal(h.window.PlantingPlanning.assignment(h.state,feature).culturaPlanejada,'Milho');
 });
