@@ -3,6 +3,13 @@
     const columns = 'id,variety_name,culture,cycle_days,version,updated_at,archived';
     let rows = [], baseNames = [], available = false, pending = null;
     const normalized = value => root.PlantingForecast.normalize(value).replace(/\s/g, '');
+    function cultures() {
+        const choices = new Map();
+        ['Soja','Milho','Feijão','Braquiária','Gergelim','Sorgo','Algodão','Crotalária',...rows.map(row=>row.culture)].forEach(value=>{
+            const name=String(value || '').trim(); if(name && !choices.has(normalized(name)))choices.set(normalized(name),name);
+        });
+        return [...choices.values()];
+    }
     function isExcluded(name, culture) {
         const matching = rows.filter(row => normalized(row.variety_name) === normalized(name) && (!culture || normalized(row.culture) === normalized(culture)));
         return matching.length > 0 && matching.every(row => row.archived);
@@ -76,14 +83,14 @@
         root.dispatchEvent(new CustomEvent('geoportal:seed-cycles-changed'));
         return data;
     }
-    root.SeedCycleCatalog = Object.freeze({ load, save, archive, isExcluded, validate, get rows() { return rows.map(row => ({ ...row })); },
+    root.SeedCycleCatalog = Object.freeze({ load, save, archive, isExcluded, validate, cultures, get rows() { return rows.map(row => ({ ...row })); },
         get names() { return names(); }, get available() { return available; } });
     document.addEventListener('DOMContentLoaded', async () => {
         if (!await root.portalReady || root.portalAccessRole !== 'admin') return;
         const account = document.querySelector('.portal-account'); if (!account) return;
         const button = document.createElement('button'); button.type = 'button'; button.className = 'btn-logout'; button.textContent = 'Variedades e ciclos'; button.id = 'seed-cycles-open'; account.append(button);
         const dialog = document.createElement('dialog'); dialog.className = 'access-dialog members-dialog seed-cycles-dialog'; dialog.setAttribute('aria-labelledby', 'seed-cycles-title');
-        dialog.innerHTML = '<header class="members-header"><div><span class="members-eyebrow">ADMINISTRAÇÃO</span><h2 id="seed-cycles-title">Variedades e ciclos</h2><p>Defina os dias após o plantio usados na previsão de colheita.</p></div><button type="button" id="seed-cycles-close" class="members-close">Fechar</button></header><div class="members-toolbar"><label>Pesquisar variedade<input type="search" id="seed-cycles-search" placeholder="Nome ou cultura"></label><button type="button" id="seed-cycles-add">Adicionar variedade</button></div><p id="seed-cycles-status" class="members-status" role="status" aria-live="polite"></p><form id="seed-cycles-form" class="member-form seed-cycles-form" hidden><h3 id="seed-cycles-form-title">Adicionar variedade</h3><label>Nome da variedade<input id="seed-cycles-name" required maxlength="80"></label><label>Cultura<input id="seed-cycles-culture" required maxlength="40" value="Soja" list="seed-cycles-cultures"></label><datalist id="seed-cycles-cultures"><option value="Soja"></option><option value="Milho"></option></datalist><label>Ciclo após o plantio (dias)<input id="seed-cycles-days" type="number" min="1" max="730" step="1" placeholder="Sem ciclo definido"></label><p>Deixe em branco para ficar sem previsão. Ao salvar, o novo ciclo será aplicado aos plantios registrados desta variedade e cultura.</p><div class="member-actions"><button type="submit" id="seed-cycles-save">Salvar ciclo</button><button type="button" id="seed-cycles-cancel">Cancelar</button></div></form><div class="members-table-wrap"><table class="members-table"><thead><tr><th>Variedade</th><th>Cultura</th><th>Ciclo após o plantio</th><th>Ações</th></tr></thead><tbody id="seed-cycles-rows"></tbody></table></div>';
+        dialog.innerHTML = '<header class="members-header"><div><span class="members-eyebrow">ADMINISTRAÇÃO</span><h2 id="seed-cycles-title">Variedades e ciclos</h2><p>Defina os dias após o plantio usados na previsão de colheita.</p></div><button type="button" id="seed-cycles-close" class="members-close">Fechar</button></header><div class="members-toolbar"><label>Pesquisar variedade<input type="search" id="seed-cycles-search" placeholder="Nome ou cultura"></label><button type="button" id="seed-cycles-add">Adicionar variedade</button></div><p id="seed-cycles-status" class="members-status" role="status" aria-live="polite"></p><form id="seed-cycles-form" class="member-form seed-cycles-form" hidden><h3 id="seed-cycles-form-title">Adicionar variedade</h3><label>Nome da variedade<input id="seed-cycles-name" required maxlength="80"></label><label>Cultura<select id="seed-cycles-culture" required></select></label><label id="seed-cycles-other-culture-label" class="hidden" hidden>Outra cultura<input id="seed-cycles-other-culture" maxlength="40" placeholder="Digite o nome da cultura"></label><label>Ciclo após o plantio (dias)<input id="seed-cycles-days" type="number" min="1" max="730" step="1" placeholder="Sem ciclo definido"></label><p>Deixe em branco para ficar sem previsão. Ao salvar, o novo ciclo será aplicado aos plantios registrados desta variedade e cultura.</p><div class="member-actions"><button type="submit" id="seed-cycles-save">Salvar ciclo</button><button type="button" id="seed-cycles-cancel">Cancelar</button></div></form><div class="members-table-wrap"><table class="members-table"><thead><tr><th>Variedade</th><th>Cultura</th><th>Ciclo após o plantio</th><th>Ações</th></tr></thead><tbody id="seed-cycles-rows"></tbody></table></div>';
         document.body.append(dialog);
         const archivedLabel = document.createElement('label'); archivedLabel.className = 'seed-cycles-show-archived';
         const archivedToggle = document.createElement('input'); archivedToggle.type = 'checkbox'; archivedToggle.id = 'seed-cycles-show-archived';
@@ -103,7 +110,7 @@
         const status = text => { $('seed-cycles-status').textContent = text; };
         function setBusy(value) {
             busy = value;
-            dialog.querySelectorAll('button,input').forEach(element => { element.disabled = value; });
+            dialog.querySelectorAll('button,input,select').forEach(element => { element.disabled = value; });
             if (!value && editing) { $('seed-cycles-name').disabled = !!editing.id; $('seed-cycles-culture').disabled = !!editing.id; }
         }
         function render() {
@@ -147,9 +154,22 @@
             } catch (error) { status(error.message); }
             finally { setBusy(false); render(); }
         }
+        function showCultureOptions(value) {
+            const select=$('seed-cycles-culture'); select.replaceChildren();
+            for(const name of [...new Set([...cultures(),value].filter(Boolean))]) {
+                const option=document.createElement('option');option.value=name;option.textContent=name;select.append(option);
+            }
+            const other=document.createElement('option');other.value='__other__';other.textContent='Outra cultura…';select.append(other);select.value=value;
+            $('seed-cycles-other-culture').value='';syncOtherCulture();
+        }
+        function syncOtherCulture() {
+            const other=$('seed-cycles-culture').value==='__other__';
+            $('seed-cycles-other-culture-label').hidden=!other;$('seed-cycles-other-culture-label').classList.toggle('hidden',!other);$('seed-cycles-other-culture').required=other;
+        }
+        $('seed-cycles-culture').addEventListener('change',syncOtherCulture);
         function showForm(item = null) {
             editing = item; $('seed-cycles-form').hidden = false; $('seed-cycles-form-title').textContent = item ? 'Definir ciclo da variedade' : 'Adicionar variedade';
-            $('seed-cycles-name').value = item?.variety_name || ''; $('seed-cycles-culture').value = item?.culture || 'Soja'; $('seed-cycles-days').value = item?.cycle_days ?? '';
+            $('seed-cycles-name').value = item?.variety_name || ''; showCultureOptions(item?.culture || 'Soja'); $('seed-cycles-days').value = item?.cycle_days ?? '';
             $('seed-cycles-name').disabled = !!item?.id; $('seed-cycles-culture').disabled = !!item?.id;
             (item ? $('seed-cycles-days') : $('seed-cycles-name')).focus();
         }
@@ -166,7 +186,7 @@
         $('seed-cycles-cancel').addEventListener('click', () => { $('seed-cycles-form').hidden = true; editing = null; });
         $('seed-cycles-form').addEventListener('submit', async event => {
             event.preventDefault(); if (busy) return;
-            const input = { variety_name: $('seed-cycles-name').value, culture: $('seed-cycles-culture').value, cycle_days: $('seed-cycles-days').value };
+            const input = { variety_name: $('seed-cycles-name').value, culture: $('seed-cycles-culture').value === '__other__' ? $('seed-cycles-other-culture').value : $('seed-cycles-culture').value, cycle_days: $('seed-cycles-days').value };
             setBusy(true); status('Salvando ciclo…');
             try { await save(input, editing); $('seed-cycles-form').hidden = true; editing = null; status('Ciclo salvo. A previsão dos mapas foi atualizada.'); }
             catch (error) { status(error.message); }

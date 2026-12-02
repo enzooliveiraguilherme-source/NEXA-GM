@@ -1,6 +1,6 @@
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm');
 function setup(options = {}) {
-    let stored = [{ id: 1, variety_name: 'Olimpo', culture: 'Soja', cycle_days: 114, version: 1 }];
+    let stored = [{ id: 1, variety_name: 'Olimpo', culture: 'Soja', cycle_days: 114, version: 1 }, ...(options.persistedRows || [])];
     let writes = 0, events = 0, failure = false, conflict = false;
     const context = { document: { addEventListener() {} }, console: { warn() {} }, CustomEvent: function(name) { this.type = name; } };
     context.window = context; context.portalAccessRole = options.role || 'admin'; context.dispatchEvent = () => { events++; };
@@ -17,8 +17,34 @@ function setup(options = {}) {
     } };
     vm.createContext(context);
     for (const path of ['../js/planting-forecast.js','../js/seed-cycles.js']) vm.runInContext(fs.readFileSync(require.resolve(path), 'utf8'), context);
-    return { api: context.SeedCycleCatalog, F: context.PlantingForecast, writes: () => writes, events: () => events, fail: () => { failure = true; }, conflict: () => { conflict = true; } };
+    return { api: context.SeedCycleCatalog, F: context.PlantingForecast, writes: () => writes, events: () => events, fail: () => { failure = true; }, conflict: () => { conflict = true; }, source: fs.readFileSync(require.resolve('../js/seed-cycles.js'), 'utf8') };
 }
+test('culturas fixas e culturas persistidas ficam disponíveis; cultura personalizada salva e recarrega sem ciclo', async () => {
+    const h = setup({ persistedRows: [
+        { id: 2, variety_name: 'V1', culture: 'Cultura Persistida', cycle_days: null, version: 1 },
+        { id: 3, variety_name: 'V2', culture: 'Outra Persistida', cycle_days: 98, version: 1 }
+    ] });
+    await h.api.load();
+    for (const culture of ['Soja', 'Milho', 'Feijão', 'Braquiária', 'Gergelim', 'Cultura Persistida', 'Outra Persistida']) {
+        assert.ok(h.api.cultures().includes(culture), `cultura disponível: ${culture}`);
+    }
+    assert.equal(h.api.cultures().filter(value => value === 'Soja').length, 1);
+    const custom = await h.api.save({ variety_name: 'Cultivar X', culture: 'Cultura livre', cycle_days: '' });
+    assert.equal(custom.cycle_days, null);
+    assert.ok(h.api.cultures().includes('Cultura livre'));
+    await h.api.load();
+    assert.ok(h.api.cultures().includes('Cultura livre'));
+    assert.equal(h.api.rows.find(row => row.variety_name === 'Cultivar X').cycle_days, null);
+});
+test('formulário oferece select de culturas e campo condicional para Outra cultura', () => {
+    const h = setup();
+    assert.match(h.source, /id="seed-cycles-culture" required><\/select>/);
+    assert.match(h.source, /id="seed-cycles-other-culture-label"[^>]*hidden[^>]*>Outra cultura<input id="seed-cycles-other-culture"/);
+    assert.match(h.source, /other\.value='__other__';other\.textContent='Outra cultura/);
+    assert.match(h.source, /function syncOtherCulture\(\)/);
+    assert.match(h.source, /\$\('seed-cycles-other-culture'\)\.required=other/);
+    assert.match(h.source, /culture: \$\('seed-cycles-culture'\)\.value === '__other__' \? \$\('seed-cycles-other-culture'\)\.value/);
+});
 test('catálogo carregado substitui ciclos fixos, inclusive ciclo removido', async () => {
     const h = setup(); await h.api.load();
     assert.equal(h.F.cycleDays('Olimpo'), 114); assert.equal(h.F.cycleDays('NEO 790'), null);
