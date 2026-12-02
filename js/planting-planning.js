@@ -46,18 +46,19 @@
             const value=groups.get(key)||{culture:item.culturaPlanejada,variety:item.variedadePlanejada,area:0};value.area+=area;groups.set(key,value);
         });
         legend.classList.remove('hidden');legend.onclick=null;
-        legend.innerHTML='<h3>Planejamento de plantio</h3><p>Área planejada: <strong>'+ha(planned)+'</strong></p>'+[...groups.values()].sort((a,b)=>b.area-a.area).map(g=>`<div class="planting-map-legend-row"><i style="background:${color(g.culture)}"></i><span>${esc(g.culture)}${g.variety ? ' · '+esc(g.variety) : ''}</span><b>${ha(g.area)}</b></div>`).join('')+`<p>Sem planejamento: <strong>${ha(Math.max(0,total-planned))}</strong></p><p>${state.userRole==='editor' ? 'Clique em um talhão para definir a cultura e a variedade previstas.' : 'Clique em um talhão para consultar o planejamento.'}</p>`;
-        const controls=document.createElement('div');
-        controls.innerHTML=`<p><strong>Habilitados no andamento: ${enabledCount} talhões · ${ha(enabledArea)}</strong></p><p>Desabilitados: ${ha(Math.max(0,total-enabledArea))}. Os lançamentos existentes ficam preservados.</p>`;
-        if(state.userRole==='editor' && ['admin','projetista'].includes(root.portalAccessRole)){
-            const button=document.createElement('button');button.type='button';button.className='operation-export-trigger';
-            button.textContent=state.plantingEligibilityMode ? 'Concluir seleção de talhões' : 'Habilitar / desabilitar talhões';
-            button.setAttribute('aria-pressed',String(!!state.plantingEligibilityMode));
-            button.onclick=()=>{state.plantingEligibilityMode=!state.plantingEligibilityMode;refresh(state,features);state.geojsonLayer?.eachLayer(layer=>{if(layer.feature)layer.setStyle(style(state,layer.feature));});};
-            controls.append(button);
-            if(state.plantingEligibilityMode){const hint=document.createElement('p');hint.textContent='Clique no talhão: azul habilitado; cinza desabilitado. A seleção é salva automaticamente para esta safra e cultura.';controls.append(hint);}
+        const editable=state.userRole==='editor' && ['admin','projetista'].includes(root.portalAccessRole);
+        const selection=!!state.plantingEligibilityMode;
+        legend.innerHTML='<h3><i class="fa-solid fa-seedling" aria-hidden="true"></i> Culturas e variedades</h3>'+[...groups.values()].sort((a,b)=>b.area-a.area).map(g=>`<div class="planting-map-legend-row"><i style="background:${color(g.culture)}"></i><span>${esc(g.culture)}${g.variety ? ' · '+esc(g.variety) : ''}</span><b>${ha(g.area)}</b></div>`).join('')+`<p>Habilitados sem variedade definida: <strong>${ha(Math.max(0,enabledArea-planned))}</strong></p>`;
+        if(summary){
+            summary.classList.remove('hidden');
+            summary.setAttribute('aria-label','Resumo do planejamento de plantio');
+            summary.innerHTML=`<div class="planting-plan-panel"><header class="planting-plan-heading"><span class="planting-plan-icon"><i class="fa-solid fa-map-location-dot" aria-hidden="true"></i></span><div><span class="planting-plan-eyebrow">PLANEJAMENTO</span><strong>Planejamento de plantio</strong><small>Safra ${esc(season(state.currentAno))} · ${esc(state.currentCultura)}</small></div></header>${editable ? '<div class="planting-plan-modes" role="group" aria-label="Modo do planejamento"><button type="button" data-plan-mode="varieties" aria-pressed="'+!selection+'" class="'+(!selection?'active':'')+'"><i class="fa-solid fa-seedling" aria-hidden="true"></i> Culturas e variedades</button><button type="button" data-plan-mode="fields" aria-pressed="'+selection+'" class="'+(selection?'active':'')+'"><i class="fa-solid fa-draw-polygon" aria-hidden="true"></i> Selecionar talhões</button></div>' : ''}<div class="planting-plan-metrics"><div class="planting-plan-metric enabled"><span>Área habilitada</span><strong>${ha(enabledArea)}</strong><small>${enabledCount} talhões no andamento</small></div><div class="planting-plan-metric disabled"><span>Área desabilitada</span><strong>${ha(Math.max(0,total-enabledArea))}</strong><small>Fora do andamento</small></div></div><div class="planting-plan-help"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><span>${selection ? 'Clique nos talhões para habilitar ou desabilitar. As alterações são salvas automaticamente.' : editable ? 'Clique em um talhão para escolher a cultura e a variedade previstas.' : 'Consulte no mapa as culturas, variedades e áreas planejadas.'}</span></div>${selection ? '<div class="planting-plan-key"><span><i class="enabled"></i> Habilitado</span><span><i class="disabled"></i> Desabilitado</span></div>' : ''}</div>`;
+            summary.querySelectorAll('[data-plan-mode]').forEach(button=>button.onclick=()=>{
+                state.plantingEligibilityMode=button.dataset.planMode==='fields';refresh(state,features);
+                state.geojsonLayer?.eachLayer(layer=>{if(layer.feature)layer.setStyle(style(state,layer.feature));});
+            });
         }
-        legend.prepend(controls);
+
     }
     async function save(state,feature,culture,variety,remove=false) {
         if(state.userRole!=='editor' || !['admin','projetista'].includes(root.portalAccessRole)) throw Error('Seu perfil não permite editar o planejamento.');
@@ -86,17 +87,23 @@
         document.getElementById('planting-planning-dialog')?.remove();
         const item=assignment(state,feature),dialog=document.createElement('dialog');dialog.id='planting-planning-dialog';dialog.className='operation-export-dialog';
         dialog.style.cssText='position:fixed;inset:0;margin:auto;width:min(440px,calc(100vw - 32px));max-height:90dvh;overflow:auto;';
-        const cultures=[...new Set(['Soja','Milho','Gergelim','Braquiária',...(state.culturas||[])])];
-        dialog.innerHTML=`<form><h2>Planejamento de plantio</h2><p>${esc(feature.properties.Campo)} · ${ha(feature.properties.Area)}</p><p>Safra ${esc(season(state.currentAno))} · Planejamento de ${esc(state.currentCultura)}</p><label>Cultura prevista<input name="culture" list="planned-cultures" required maxlength="100" value="${esc(item?.culturaPlanejada || state.currentCultura)}"></label><datalist id="planned-cultures">${cultures.map(c=>`<option value="${esc(c)}">`).join('')}</datalist><label>Variedade prevista (opcional)<input name="variety" list="planned-varieties" placeholder="Digite ou selecione uma variedade" maxlength="80" value="${esc(item?.variedadePlanejada || '')}"></label><datalist id="planned-varieties"></datalist><p>A variedade ficará salva para novos lançamentos da cultura prevista.</p><p role="status" class="planning-message"></p><footer><button type="button" data-close>Cancelar</button><button type="button" data-remove ${item?'':'hidden'}>Remover planejamento</button><button type="submit">Salvar planejamento</button></footer></form>`;
+        const currentCulture=item?.culturaPlanejada || state.currentCultura;
+        const cultures=[...new Set([...(root.SeedCycleCatalog?.cultures?.() || ['Soja','Milho','Feijão','Braquiária','Gergelim','Sorgo','Algodão','Crotalária']),...(state.culturas||[]),currentCulture])];
+        dialog.innerHTML=`<form><div class="planning-form-heading"><span class="planting-plan-icon"><i class="fa-solid fa-seedling" aria-hidden="true"></i></span><div><small>PLANEJAMENTO</small><h2>Planejamento de plantio</h2></div></div><div class="planning-field-details"><strong>${esc(feature.properties.Campo)}</strong> · ${ha(feature.properties.Area)}<br>Safra ${esc(season(state.currentAno))} · Planejamento de ${esc(state.currentCultura)}</div><label>Cultura prevista<select name="culture" required>${cultures.map(c=>`<option value="${esc(c)}"${c===currentCulture ? ' selected' : ''}>${esc(c)}</option>`).join('')}<option value="__other__">Outra cultura…</option></select></label><label data-other-culture class="hidden" hidden>Nome da cultura<input name="otherCulture" maxlength="100" placeholder="Digite o nome da cultura"></label><label>Variedade prevista (opcional)<input name="variety" list="planned-varieties" placeholder="Digite ou selecione uma variedade" maxlength="80" value="${esc(item?.variedadePlanejada || '')}"></label><datalist id="planned-varieties"></datalist><p>A variedade ficará salva para novos lançamentos da cultura prevista.</p><p role="status" class="planning-message"></p><footer><button type="button" data-close>Cancelar</button><button type="button" data-remove ${item?'':'hidden'}>Remover planejamento</button><button type="submit">Salvar planejamento</button></footer></form>`;
         dialog.querySelectorAll('label').forEach(label=>label.style.cssText='display:grid;gap:6px;margin:16px 0');
         dialog.querySelectorAll('input').forEach(input=>input.style.cssText='width:100%;box-sizing:border-box;padding:10px;border:1px solid #cbd5e1;border-radius:8px');
         document.body.append(dialog);dialog.querySelector('[data-close]').onclick=()=>dialog.close();dialog.addEventListener('close',()=>dialog.remove());
         const form=dialog.querySelector('form');let pending=false;
-        const updateVarieties=()=>{dialog.querySelector('#planned-varieties').innerHTML=varieties(state,form.elements.culture.value).map(name=>`<option value="${esc(name)}"></option>`).join('');};
-        form.elements.culture.addEventListener('input',updateVarieties);updateVarieties();
+        const selectedCulture=()=>form.elements.culture.value==='__other__' ? form.elements.otherCulture.value : form.elements.culture.value;
+        const updateVarieties=()=>{dialog.querySelector('#planned-varieties').innerHTML=varieties(state,selectedCulture()).map(name=>`<option value="${esc(name)}"></option>`).join('');};
+        form.elements.culture.addEventListener('change',()=>{
+            const other=form.elements.culture.value==='__other__',label=dialog.querySelector('[data-other-culture]');label.hidden=!other;label.classList.toggle('hidden',!other);form.elements.otherCulture.required=other;
+            form.elements.variety.value='';updateVarieties();
+        });
+        form.elements.otherCulture.addEventListener('input',updateVarieties);updateVarieties();
         async function submit(remove){
             if(pending)return;pending=true;const buttons=[...dialog.querySelectorAll('button')];buttons.forEach(b=>b.disabled=true);
-            try{await save(state,feature,form.elements.culture.value,form.elements.variety.value,remove);dialog.close();rerender();}
+            try{await save(state,feature,selectedCulture(),form.elements.variety.value,remove);dialog.close();rerender();}
             catch(error){dialog.querySelector('.planning-message').textContent=error.message;}
             finally{pending=false;buttons.forEach(b=>b.disabled=false);}
         }

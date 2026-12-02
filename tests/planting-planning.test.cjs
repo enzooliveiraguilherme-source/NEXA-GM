@@ -21,21 +21,26 @@ function harness({ plans = [], records = [], seedCycles = [], role = 'projetista
             return result;
         }, async saveRecords() { return []; }, async listHistory() { return []; }
     };
-    const elements = new Map();
+    const elements = new Map(), dialogs = [];
     const document = { getElementById(id) { return elements.get(id) || null; } };
     const window = { portalAccessRole: role, SeedCycleCatalog: { rows: seedCycles, isExcluded: () => false }, PlantingMaps: { varietyColor: () => '#123456' }, GeoOperations: { createRepository: () => repository } };
     const context = vm.createContext({ window, document, console, Date, Map, Set, Object, String, Number, structuredClone,
-        document: { ...document, createElement(tag) { return makeDialog(); }, body: { append() {} } } });
+        document: { ...document, createElement(tag) { const dialog=makeDialog();dialogs.push(dialog);return dialog; }, body: { append() {} } } });
     vm.runInContext(storeSource, context);
     vm.runInContext(planningSource, context);
     const store = window.GeoCloudStore.create({}, 'FE');
     const state = { currentTab: 'plantio', currentSubTab: 'planejamento-plantio', currentAno: '2026', currentCultura: 'Soja', userRole, culturas: [], cloudStore: store,
         map: { openPopup(html) { this.popup = html; } }, geojsonLayer: { getLayers: () => [] } };
-    return { window, state, store, calls, savedPlans };
+    return { window, state, store, calls, savedPlans, dialogs };
 }
 function makeDialog() {
-    const handlers = {};
-    const element = { style: {}, className: '', innerHTML: '', addEventListener(name, fn) { handlers[name] = fn; }, querySelector() { return { onclick: null, textContent: '' }; }, querySelectorAll() { return []; }, showModal() {}, close() { handlers.close?.(); }, remove() {} };
+    const handlers={},nodes=new Map();
+    const field=value=>({value,required:false,addEventListener(name,fn){this[name]=fn;}});
+    const form={elements:{culture:field('Soja'),otherCulture:field(''),variety:field('')}};
+    const element={style:{},className:'',innerHTML:'',addEventListener(name,fn){handlers[name]=fn;},querySelector(selector){
+        if(selector==='form')return form;
+        if(!nodes.has(selector))nodes.set(selector,{onclick:null,textContent:'',innerHTML:'',hidden:true,classList:{toggle(){}}});return nodes.get(selector);
+    },querySelectorAll(){return [];},showModal(){},close(){handlers.close?.();},remove(){}};
     return element;
 }
 
@@ -111,4 +116,14 @@ test('viewer não pode gravar e consulta tooltip sem datas com texto escapado', 
     assert.match(html,/&lt;svg/); assert.match(html,/&lt;img/); assert.doesNotMatch(html,/<svg|<img/);
     assert.match(html,/Sem planejamento/); assert.doesNotMatch(html,/dataPlantio|Colheita|\d{4}-\d{2}-\d{2}/);
     assert.deepEqual(h.window.PlantingPlanning.style(h.state,malicious).fillColor,'#94a3b8');
+});
+
+test('janela permite trocar cultura e atualiza variedades antes de salvar',async()=>{
+ const h=harness({seedCycles:[{culture:'Milho',variety_name:'Híbrido milho',archived:false},{culture:'Feijão',variety_name:'Feijão teste',archived:false}]});await h.store.load();
+ h.window.PlantingPlanning.open(h.state,feature,()=>{});const dialog=h.dialogs.at(-1),form=dialog.querySelector('form');
+ assert.match(dialog.innerHTML,/<select name="culture"/);assert.match(dialog.innerHTML,/Feijão/);assert.match(dialog.innerHTML,/Gergelim/);
+ form.elements.variety.value='Variedade antiga';form.elements.culture.value='Milho';form.elements.culture.change();
+ assert.equal(form.elements.variety.value,'');assert.match(dialog.querySelector('#planned-varieties').innerHTML,/Híbrido milho/);assert.doesNotMatch(dialog.querySelector('#planned-varieties').innerHTML,/Feijão teste/);
+ form.elements.variety.value='Híbrido milho';form.onsubmit({preventDefault(){}});await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(h.window.PlantingPlanning.assignment(h.state,feature).culturaPlanejada,'Milho');
 });
