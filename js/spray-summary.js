@@ -2,8 +2,8 @@
     'use strict';
     const O=root.SprayOperations||(typeof require==='function'?require('./spray-operations.js'):null);
     const S=root.SpraySchedule||(typeof require==='function'?require('./spray-schedule.js'):null);
-    const colors=Object.freeze({applied:'#06b200',in_progress:'#ffa000',not_applied:'#ed3036',loading:'#cbd5df'});
-    const labels=Object.freeze({applied:'Aplicado',in_progress:'Em andamento',not_applied:'Não aplicado',loading:'Carregando aplicações…'});
+    const colors=Object.freeze({applied:'#06b200',in_progress:'#ffa000',not_applied:'#ed3036',excluded:'#94a3b8',loading:'#cbd5df'});
+    const labels=Object.freeze({applied:'Aplicado',in_progress:'Em andamento',not_applied:'Não aplicado',excluded:'Fora do planejamento',loading:'Carregando aplicações…'});
     const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const num=value=>Number(value||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
     const ha=value=>num(value)+' ha';
@@ -36,8 +36,8 @@
         const plannedArea=['applied','in_progress','not_applied'].reduce((sum,key)=>sum+buckets[key].area,0);
         return {buckets,plannedArea,appliedArea:buckets.applied.area,progress:plannedArea?100*buckets.applied.area/plannedArea:0};
     }
-    function applicationOptions(rows){
-        return O.applicationOptions(rows.filter(eligible)).filter(option=>!['all','fungicide','insecticide'].includes(option.key));
+    function applicationOptions(rows,catalog){
+        return O.applicationOptions(rows.filter(eligible),catalog).filter(option=>!['all','fungicide','insecticide'].includes(option.key));
     }
     function scopeDetails(state,farms=root.portalFarms||[]){
         const farm=state?.currentFazenda,gleba=state?.currentGleba;
@@ -53,7 +53,8 @@
         for(const row of selected){const key=O.fieldKey(row.farm,row.field);if(!byField.has(key))byField.set(key,[]);byField.get(key).push(row);}
         const seen=new Set(),fields=[];
         for(const feature of features){const p=feature.properties||{},key=O.fieldKey(p.Fazenda,p.Campo);if(seen.has(key)||p.OperationalArchived)continue;seen.add(key);
-            const fieldRows=byField.get(key)||[];fields.push({feature,status:fieldStatus(fieldRows,current),rows:fieldRows});}
+            const fieldRows=byField.get(key)||[];
+            fields.push({feature,status:O.isExtraKey(application)&&!fieldRows.length?'excluded':fieldStatus(fieldRows,current),rows:fieldRows});}
         const scoped=selected.filter(row=>seen.has(O.fieldKey(row.farm,row.field)));
         return {rows:scoped,fields,totals:summarize(scoped,current),application,current};
     }
@@ -72,7 +73,11 @@
         if(!writable())return false;
         const p=feature.properties||{},key=O.fieldKey(p.Fazenda,p.Campo);
         const rows=model.fields.find(field=>O.fieldKey(field.feature.properties.Fazenda,field.feature.properties.Campo)===key)?.rows||[];
-        if(!rows.length){root.alert?.('Este talhão não tem a aplicação selecionada. Cadastre-a na tabela.');return true;}
+        if(!rows.length){
+            if(O.isExtraKey(application))root.SprayExtra?.openPlan(application,key);
+            else root.alert?.('Este talhão não tem a aplicação selecionada. Cadastre-a na tabela.');
+            return true;
+        }
         const multiple=state.shiftPressed||event?.shiftKey||event?.originalEvent?.shiftKey;
         if(multiple){if(selectedFields.has(key))selectedFields.delete(key);else selectedFields.add(key);selectionUI();repaint();return true;}
         selectedFields.clear();
@@ -92,7 +97,7 @@
         if(!rows.length)return;
         editDialog?.remove();const dialog=document.createElement('dialog');editDialog=dialog;
         dialog.className='spray-map-status-dialog';
-        const label=applicationOptions(input.rows).find(option=>option.key===application)?.label||application;
+        const label=applicationOptions(input.rows,input.catalog).find(option=>option.key===application)?.label||application;
         dialog.classList.add('spray-planting-editor');
         dialog.setAttribute('aria-labelledby','spray-editor-title');
         const unique=values=>[...new Set(values.filter(Boolean))].join(', ')||'—';
@@ -128,10 +133,11 @@
         dialog.addEventListener('close',()=>{dialog.remove();if(editDialog===dialog)editDialog=null;});dialog.showModal();
     }
     function repaint(){state?.geojsonLayer?.eachLayer(layer=>{if(layer.feature)layer.setStyle(style(layer.feature));});}
+    function chooseApplication(key){application=key;clearSelection();revision++;update();repaint();root.SprayExtra?.syncActions();}
     function update(){
-        const options=applicationOptions(input.rows),select=el('application');
+        const options=applicationOptions(input.rows,input.catalog),select=el('application');
         if(!options.some(option=>option.key===application))application=options.find(option=>option.key==='post1')?.key||options[0]?.key||'';
-        if(select){select.innerHTML=options.map(option=>`<option value="${escape(option.key)}">${escape(option.label)}</option>`).join('')||'<option value="">Sem aplicações</option>';select.value=application;select.disabled=input.loading||!!input.error||input.pending;select.onchange=()=>{application=select.value;clearSelection();revision++;update();repaint();};}
+        if(select){select.innerHTML=options.map(option=>`<option value="${escape(option.key)}">${escape(option.label)}</option>`).join('')||'<option value="">Sem aplicações</option>';select.value=application;select.disabled=input.loading||!!input.error||input.pending;select.onchange=()=>chooseApplication(select.value);}
         model=build(input.features,input.rows,application);
         const name=options.find(option=>option.key===application)?.label||'Selecione uma aplicação';
         const {scopeName}=scopeDetails(state);
@@ -147,7 +153,7 @@
         host.innerHTML=`<div class="kpi-cards-grid">${cards.map(([title,value,sub],i)=>`<div class="kpi-card card-${i===0?'planejada':i===1?'realizada':'progresso'}"><div class="kpi-data"><span class="kpi-title">${title}</span><strong class="kpi-value">${value}</strong><span class="kpi-subtitle">${sub}</span></div></div>`).join('')}</div>`+
             `<div class="progress-bar-section"><div class="progress-bar-label-row"><span>Andamento da aplicação</span><strong>${pct(t.progress)} aplicado</strong></div><div class="segmented-progress-track" role="progressbar" aria-label="Área aplicada" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${t.progress.toFixed(2)}">${['applied','in_progress','not_applied'].map(key=>`<div class="progress-segment" style="width:${t.plannedArea?100*t.buckets[key].area/t.plannedArea:0}%;background:${colors[key]}"></div>`).join('')}</div></div>`+
             `<div class="status-summary-grid">${['applied','in_progress','not_applied'].map(key=>`<div class="status-pill"><div class="status-pill-header"><span class="status-dot" style="background:${colors[key]}"></span><strong>${labels[key]}</strong></div><span class="status-ha">${ha(t.buckets[key].area)}</span><span class="status-count">${count(t.buckets[key].count)}</span></div>`).join('')}</div>`+
-            `<p class="spray-map-note">${input.pending?'Aguardando confirmação das alterações da tabela. ':''}Não aplicado: sem início ou conclusão registrados, inclusive aplicações futuras ou sem data.</p>`;
+            `<p class="spray-map-note">${input.pending?'Aguardando confirmação das alterações da tabela. ':''}${O.isExtraKey(application)?'Cinza indica talhões fora do planejamento e da área total.':'Não aplicado: sem início ou conclusão registrados, inclusive aplicações futuras ou sem data.'}</p>`;
     }
     function refresh(nextState,data){
         state=nextState;input=data;
@@ -161,7 +167,7 @@
     function style(feature){
         const p=feature.properties||{},key=O.fieldKey(p.Fazenda,p.Campo);
         const status=input.loading||input.error?'loading':model.fields.find(row=>O.fieldKey(row.feature.properties.Fazenda,row.feature.properties.Campo)===key)?.status||'not_applied';
-        return {color:selectedFields.has(key)?'#00bfff':'#283b50',weight:selectedFields.has(key)?4:.9,fillColor:colors[status],fillOpacity:status==='loading'?.18:.95,opacity:1};
+        return {color:selectedFields.has(key)?'#00bfff':'#283b50',weight:selectedFields.has(key)?4:.9,fillColor:colors[status],fillOpacity:['loading','excluded'].includes(status)?.18:.95,opacity:1};
     }
     function popup(feature){
         const p=feature.properties||{},field=model.fields.find(row=>row.feature.properties.Fazenda===p.Fazenda&&row.feature.properties.Campo===p.Campo);
@@ -173,7 +179,7 @@
         if(input.loading||input.error||input.pending)throw Error(input.error||'Aguarde a confirmação dos dados da tabela antes de exportar.');
         update();if(!model.totals.plannedArea)throw Error('Não há área programada para esta aplicação.');
         const {scope,scopeName}=scopeDetails(state);
-        const applicationLabel=applicationOptions(input.rows).find(option=>option.key===application)?.label||application;
+        const applicationLabel=applicationOptions(input.rows,input.catalog).find(option=>option.key===application)?.label||application;
         const now=new Date();return structuredClone({...model,applicationLabel,scope,scopeName,
             year:String(state.currentAno),culture:state.currentCultura,issued:now.toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',hour12:false}),
             isoDate:S.today(now),satellite:!document.querySelector?.('input[name="basemap"][value="blank"]')?.checked});
@@ -200,7 +206,7 @@
         const missing=await root.OperationExport.drawMap(ctx,{fields:data.fields.map(row=>({...row,color:colors[row.status]})),satellite:data.satellite},{x:64,y:483,w:1112,h:900});
         ['applied','in_progress','not_applied'].forEach((key,i)=>{const x=64+i*379,b=t.buckets[key];box(ctx,x,1407,354,116,'white');box(ctx,x+20,1428,20,20,colors[key],4);text(ctx,labels[key],x+54,1447,22,'#102c4d',true,275);text(ctx,ha(b.area),x+20,1480,25,'#102c4d',true,314);text(ctx,count(b.count),x+20,1506,18,'#607086',false,314);});
         text(ctx,'Não aplicado: sem início ou conclusão registrados.',64,1570,18,'#607086');
-        text(ctx,'Inclui aplicações futuras, sem data ou sem registro de execução.',64,1605,18,'#607086');
+        text(ctx,O.isExtraKey(data.application)?'Cinza indica talhões fora do planejamento e da área total.':'Inclui aplicações futuras, sem data ou sem registro de execução.',64,1605,18,'#607086');
         text(ctx,'Em andamento considera a área da aplicação, sem estimar execução parcial.',64,1640,18,'#607086');
         if(missing)text(ctx,'Parte do satélite não carregou; talhões e totais preservados.',64,1675,17,'#607086');
         text(ctx,'NEXA | Emitido em '+data.issued,64,1710,18,'#607086');
@@ -219,6 +225,6 @@
     root.addEventListener?.('keydown',event=>{
         if(event.key==='Escape'&&active(state)&&selectedFields.size){if(editDialog?.open)event.preventDefault();root.getSelection?.()?.removeAllRanges();clearSelection();repaint();}
     },true);
-    const api=Object.freeze({colors,labels,classify,fieldStatus,summarize,applicationOptions,scopeDetails,build,active,refresh,style,popup,selectFeature,contextFeature,snapshot,filename,render,download});
+    const api=Object.freeze({colors,labels,classify,fieldStatus,summarize,applicationOptions,scopeDetails,build,active,refresh,style,popup,selectFeature,contextFeature,chooseApplication,snapshot,filename,render,download});
     if(typeof module!=='undefined'&&module.exports)module.exports=api;root.SpraySummary=api;
 })(typeof window!=='undefined'?window:globalThis);

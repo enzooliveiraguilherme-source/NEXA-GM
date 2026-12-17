@@ -19,7 +19,7 @@
     <link rel="stylesheet" href="js/planting-planning.css?v=seed-list-20261202">
     <link rel="stylesheet" href="brand.css?v=spray-summary-20261104">
     <link rel="stylesheet" href="js/spray-mobile.css?v=spray-summary-20261104">
-    <link rel="stylesheet" href="js/spray-dashboard.css?v=spray-editor-20261201b">
+    <link rel="stylesheet" href="js/spray-dashboard.css?v=spray-extra-20261217">
     <link rel="stylesheet" href="js/aerial-spray.css?v=aerial-daily-20261130">
     <link rel="stylesheet" href="js/fertilizer-logistics.css?v=20261110">
     <link rel="stylesheet" href="js/mobile-layout.css?v=spray-menu-height-20261130">
@@ -247,11 +247,13 @@
                 <div class="filter-group hidden spray-map-application-filter" id="spray-map-filter-group">
                     <label for="spray-op-map-application">Aplicação:</label>
                     <div class="select-wrapper"><select id="spray-op-map-application"><option value="all">Todas</option></select></div>
+                    <div class="spray-extra-filter-actions"><button type="button" class="btn-add-quick" data-spray-extra-add aria-label="Adicionar aplicação" title="Adicionar aplicação" hidden><i class="fa-solid fa-plus" aria-hidden="true"></i></button><button type="button" class="btn-add-quick" data-spray-extra-plan="spray-op-map-application" aria-label="Planejar talhões" title="Planejar talhões" hidden><i class="fa-solid fa-list-check" aria-hidden="true"></i></button></div>
                 </div>
 
                 <div class="filter-group hidden spray-map-application-filter" id="spray-summary-filter-group">
                     <label for="spray-summary-application">Aplicação:</label>
                     <div class="select-wrapper"><select id="spray-summary-application" aria-label="Aplicação do resumo"><option value="">Carregando…</option></select></div>
+                    <div class="spray-extra-filter-actions"><button type="button" class="btn-add-quick" data-spray-extra-add aria-label="Adicionar aplicação" title="Adicionar aplicação" hidden><i class="fa-solid fa-plus" aria-hidden="true"></i></button><button type="button" class="btn-add-quick" data-spray-extra-plan="spray-summary-application" aria-label="Planejar talhões" title="Planejar talhões" hidden><i class="fa-solid fa-list-check" aria-hidden="true"></i></button></div>
                 </div>
 
                 <div class="filter-group filter-group-product" id="operation-product-filter-group">
@@ -321,7 +323,7 @@
 
             <div id="operation-workspace" class="operation-workspace">
             <section id="spray-panel" class="spray-panel spray-control-panel" aria-label="Controle de pulverização" hidden>
-                <header class="spray-heading"><div><h2>Aplicações</h2></div><div class="spray-control-actions"><div id="spray-table-export-actions"></div><span id="spray-op-save-status" class="spray-save-state" role="status" aria-live="polite">Salvamento automático</span><button id="spray-op-add" type="button">Adicionar aplicação</button><button id="spray-op-reload" type="button">Recarregar</button><button id="spray-op-map-jump" class="spray-mobile-map" type="button">Ver mapa</button></div></header>
+                <header class="spray-heading"><div><h2>Aplicações</h2></div><div class="spray-control-actions"><div id="spray-table-export-actions"></div><span id="spray-op-save-status" class="spray-save-state" role="status" aria-live="polite">Salvamento automático</span><button type="button" data-spray-extra-add hidden>Nova coluna</button><button id="spray-op-add" type="button">Adicionar aplicação</button><button id="spray-op-reload" type="button">Recarregar</button><button id="spray-op-map-jump" class="spray-mobile-map" type="button">Ver mapa</button></div></header>
                 <p id="spray-op-message" class="spray-message" role="status" aria-live="polite"></p>
                 <div id="spray-op-summary" class="spray-summary" aria-label="Resumo das aplicações"></div>
                 <p class="spray-note">As áreas são somadas por aplicação. Um talhão pode entrar mais de uma vez no total de hectares.</p>
@@ -1165,12 +1167,13 @@
     <script src="js/planting-report.js?v=primary-variety-area-20261105"></script>
     <script src="js/spray-schedule.js?v=spray-import-20261102"></script>
     <script src="js/spray-repository.js?v=1"></script>
-    <script src="js/spray-operations.js?v=early-completion-20261123"></script>
-    <script src="js/spray-applications.js?v=spray-single-cell-20261103"></script>
+    <script src="js/spray-operations.js?v=spray-extra-20261217"></script>
+    <script src="js/spray-applications.js?v=spray-extra-20261217"></script>
+    <script src="js/spray-extra.js?v=spray-extra-20261217"></script>
     <script src="js/spray-grid.js?v=spray-single-cell-20261103"></script>
-    <script src="js/spray-control.js?v=spray-editor-20261201b"></script>
-    <script src="js/spray-summary.js?v=spray-planned-20261201f"></script>
-    <script src="js/spray-report.js?v=spray-area-pdf-20261102"></script>
+    <script src="js/spray-control.js?v=spray-extra-20261217"></script>
+    <script src="js/spray-summary.js?v=spray-extra-20261217"></script>
+    <script src="js/spray-report.js?v=spray-extra-20261217"></script>
     <script src="js/aerial-spray.js?v=map-fit-20261201"></script>
     <script src="js/fertilizer-ab-plan.js?v=ab-plan-v4-20261112"></script>
     <script src="js/fertilizer-ab-straight.js?v=ab-guided-exits-v9-20261117"></script>

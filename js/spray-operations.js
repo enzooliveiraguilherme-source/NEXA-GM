@@ -9,6 +9,8 @@
     const isIndependent=stage=>independentSteps.some(step=>step.id===stage);
     const independentKey=(farm,field,year,culture,stage)=>'independent:'+JSON.stringify([farm,field,year,culture,stage]);
     const fieldKey = (farm, field) => JSON.stringify([farm, field]);
+    const extraKey = id => 'extra:' + id;
+    const isExtraKey = key => typeof key === 'string' && key.startsWith('extra:');
     const rowKey = row => row.plantingId ? `${row.plantingId}:${row.stage}` : isIndependent(row.stage)?independentKey(row.farm,row.field,row.year,row.culture,row.stage):row.id;
     const isCompleted = row => !!(row.actual || row.completedWithoutDate);
     // Calculated dates are a reference, not a confirmed work plan.
@@ -38,7 +40,7 @@
             }
             if (choice === 'unplanned') {
                 // Linked stages resume their calculated forecast; independent stages become empty.
-                if (!row.plantingId && !isIndependent(row.stage)) throw Error('Aplicações adicionais precisam de uma data planejada.');
+                if (!row.plantingId && !isIndependent(row.stage) && !row.extraId) throw Error('Aplicações adicionais precisam de uma data planejada.');
                 next.planned = row.plantingId ? row.planned : null;
                 next.autoDate = !!row.plantingId;
             }
@@ -98,24 +100,26 @@
         return { fields: [...fields.values()], applications };
     }
     const normalize = value => F.normalize(value);
-    function applicationKey(row) { return row.stage || 'manual:' + normalize(row.name); }
+    function applicationKey(row) { return row.extraId ? extraKey(row.extraId) : row.stage || 'manual:' + normalize(row.name); }
     function matchesApplication(row, value) {
         if (!value || value === 'all') return true;
         if (value === 'fungicide') return /^fung/.test(row.stage || '') || /FUNGIC/.test(normalize(row.name));
         if (value === 'insecticide') return /INSETIC|INSECTIC/.test(normalize(row.name));
         return applicationKey(row) === value;
     }
-    function applicationOptions(rows) {
+    function applicationOptions(rows, catalog = []) {
         const unique = new Map();
-        for (const row of rows) unique.set(applicationKey(row), row.name);
+        for (const row of rows) if(!row.extraId)unique.set(applicationKey(row), row.name);
+        const extras = new Map(catalog.map(column=>[extraKey(column.id),column.name]));
+        for(const row of rows)if(row.extraId&&!extras.has(applicationKey(row)))extras.set(applicationKey(row),row.name);
         return [{ key:'all', label:'Todas' }, { key:'fungicide', label:'Fungicidas' }, { key:'insecticide', label:'Inseticidas' },
             ...[...unique].sort(([a], [b]) => {
                 const order=[...independentSteps,...S.steps],ai=order.findIndex(step=>step.id===a),bi=order.findIndex(step=>step.id===b);
                 return (ai<0?99:ai)-(bi<0?99:bi)||a.localeCompare(b,'pt-BR');
-            }).map(([key,label])=>({key,label}))];
+            }).map(([key,label])=>({key,label})), ...[...extras].map(([key,label])=>({key,label}))];
     }
-    function matrix(rows) {
-        const columns=applicationOptions(rows).filter(option=>!['all','fungicide','insecticide'].includes(option.key));
+    function matrix(rows,catalog) {
+        const columns=applicationOptions(rows,catalog).filter(option=>!['all','fungicide','insecticide'].includes(option.key));
         const fields=new Map();
         for(const row of rows){
             if(!fields.has(row.fieldKey))fields.set(row.fieldKey,{key:row.fieldKey,farm:row.farm,field:row.field,cells:new Map()});
@@ -152,6 +156,7 @@
         if (apps.every(isCompleted)) return 'completed';
         if (apps.some(row => row.status === 'overdue')) return 'pending';
         if (apps.some(row => row.status === 'attention')) return 'attention';
+        if(apps.every(row=>isCompleted(row)||(row.extraId&&row.status==='unplanned')))return 'extra_undated';
         return 'scheduled';
     }
     function areaSummary(rows) {
@@ -160,16 +165,22 @@
         const onTime=active.filter(row=>!isCompleted(row)&&['scheduled','attention'].includes(row.status));
         const attention=onTime.filter(row=>row.status==='attention');
         const area=items=>items.reduce((sum,row)=>sum+Number(row.area),0);
+        const undated=active.filter(row=>row.extraId&&!isCompleted(row)&&row.status==='unplanned');
         return {...totals,overdueArea:area(overdue),onTimeArea:area(onTime),attentionArea:area(attention),
+            ...(undated.length?{extraUndatedArea:area(undated),extraUndatedCount:undated.length}:{}),
             onTimeCount:onTime.length,progress:totals.plannedArea?100*totals.appliedArea/totals.plannedArea:0};
     }
     function dashboardSummary(rows, fields = [], current = S.today()) {
         const scoped=rows.filter(row=>!row.deleted&&!row.optional);
         const fieldKeys=new Set(scoped.map(row=>row.fieldKey)),fieldIndex=new Map(fields.map(field=>[field.key,field]));
         const area=row=>Number.isFinite(Number(row?.area))?Math.max(0,Number(row.area)):0;
-        const active=scoped.filter(row=>isCompleted(row)||row.started||row.planned);
+        const active=scoped.filter(row=>isCompleted(row)||row.started||row.planned||row.extraId);
         const buckets=Object.fromEntries(['completed','in_progress','planned','overdue','calculated'].map(key=>[key,{count:0,area:0}]));
-        for(const row of active){const status=tableStatus(row,current);const bucket=buckets[status==='unplanned'?'calculated':status];bucket.count++;bucket.area+=area(row);}
+        for(const row of active){
+            const status=tableStatus(row,current);
+            const key=status==='unplanned'?(row.extraId&&!row.planned?'extra_undated':'calculated'):status;
+            const bucket=buckets[key]??={count:0,area:0};bucket.count++;bucket.area+=area(row);
+        }
         const totalArea=active.reduce((sum,row)=>sum+area(row),0),appliedArea=buckets.completed.area;
         const stages=applicationOptions(active).filter(option=>!['all','fungicide','insecticide'].includes(option.key)).map(option=>{
             const items=active.filter(row=>applicationKey(row)===option.key),total=items.reduce((sum,row)=>sum+area(row),0),applied=items.filter(isCompleted).reduce((sum,row)=>sum+area(row),0);
@@ -186,7 +197,7 @@
         if (!field || row.farm !== field.farm || row.field !== field.field) throw Error('Escolha um talhão cadastrado.');
         if (!String(row.name || '').trim()) throw Error('Informe a aplicação.');
         // A previsão não limita a conclusão: a data realizada pode antecipar qualquer etapa.
-        const needsPlan = !isIndependent(row.stage) && !isCompleted(row);
+        const needsPlan = !row.extraId && !isIndependent(row.stage) && !isCompleted(row);
         if ((needsPlan || row.planned) && S.time(row.planned) === null) throw Error('Informe uma data programada válida.');
         if (row.actual && (S.time(row.actual) === null || row.actual > current)) throw Error('A data realizada deve ser válida e não pode estar no futuro.');
         if (row.started && (S.time(row.started) === null || row.started > current)) throw Error('A data de início deve ser válida e não pode estar no futuro.');
@@ -198,7 +209,7 @@
         if (String(row.product || '').length > 150 || String(row.responsible || '').length > 150 || String(row.notes || '').length > 2000) throw Error('Confira o tamanho dos textos informados.');
         return true;
     }
-    const api = Object.freeze({ fieldKey, rowKey, status, tableStatus, quickUpdate, isCompleted, build, filter, sort, summarize, areaSummary, dashboardSummary, mapStatus, validate, applicationKey, matchesApplication, applicationOptions, matrix,independentSteps,isIndependent,independentKey });
+    const api = Object.freeze({ fieldKey, extraKey, isExtraKey, rowKey, status, tableStatus, quickUpdate, isCompleted, build, filter, sort, summarize, areaSummary, dashboardSummary, mapStatus, validate, applicationKey, matchesApplication, applicationOptions, matrix,independentSteps,isIndependent,independentKey });
     root.SprayOperations = api;
     if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

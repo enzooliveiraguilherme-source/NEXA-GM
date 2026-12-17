@@ -62,13 +62,14 @@
             text(ctx,label,x+22,300,20,color,true,310);text(ctx,value,x+22,356,38,ink,true,310);text(ctx,sub,x+22,394,18,muted,false,310);});
         const legend=[['Realizadas',t.appliedArea,t.completed,palette.completed],['No prazo',Math.max(0,t.onTimeArea-t.attentionArea),t.scheduled,palette.scheduled],
             ['Próximas da data',t.attentionArea,t.attention,palette.attention],['Atrasadas',t.overdueArea,t.overdue,palette.pending]];
+        if(t.extraUndatedCount)legend.push(['Sem data',t.extraUndatedArea,t.extraUndatedCount,palette.extra_undated]);
         rect(ctx,left,445,width,12,'#e2e8f0',6);
         ctx.save();ctx.beginPath();ctx.roundRect(left,445,width,12,6);ctx.clip();let segmentX=left;
         for(const [,area,,color]of legend){const segmentWidth=t.plannedArea?width*area/t.plannedArea:0;ctx.fillStyle=color;ctx.fillRect(segmentX,445,segmentWidth,12);segmentX+=segmentWidth;}ctx.restore();
         const fields=data.farms.flatMap(farm=>farm.features.map(feature=>{const p=feature.properties||{},status=O.mapStatus(data.rows,O.fieldKey(p.Fazenda,p.Campo));
             return {feature,color:palette[status]};}));
         const missing=await root.OperationExport.drawMap(ctx,{fields,satellite:data.satellite},{x:left,y:483,w:width,h:900});
-        const gap=14,cardWidth=(width-3*gap)/4;
+        const gap=14,cardWidth=(width-(legend.length-1)*gap)/legend.length;
         legend.forEach(([label,area,count,color],i)=>{const x=left+i*(cardWidth+gap);rect(ctx,x,1407,cardWidth,116,'white');rect(ctx,x+16,1426,17,17,color,3);
             text(ctx,label,x+42,1442,19,ink,true,cardWidth-54);text(ctx,ha(area),x+16,1476,23,ink,true,cardWidth-32);text(ctx,`${count} aplicações`,x+16,1504,17,muted,false,cardWidth-32);});
         text(ctx,'Área aplicada: hectares das aplicações realizadas, inclusive confirmações sem data.',left,1565,17,muted,false,width);

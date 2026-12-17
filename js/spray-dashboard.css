@@ -70,6 +70,25 @@ body[data-page="portal"] dialog[open],
 body[data-page="portal"].spraying dialog.spray-quick-dialog[open]{position:fixed;inset:0;margin:auto;transform:none;box-sizing:border-box;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;border-radius:16px}
 body[data-page="portal"] .modal-backdrop{align-items:center;justify-content:center}
 .spray-map-status-dialog input[type="date"]{width:100%;min-height:46px;box-sizing:border-box;font:inherit;font-size:16px;color:#102c4d;background:white;color-scheme:light}
+.spray-extra-filter-actions{display:flex;align-items:center;gap:6px}
+[data-spray-extra-add][hidden],[data-spray-extra-plan][hidden],.spray-extra-dialog [data-extra-custom][hidden]{display:none!important}
+.spray-extra-dialog{width:min(560px,calc(100vw - 24px));padding:20px}
+.spray-extra-dialog h2{font-size:1.2rem;margin:0 0 8px}
+.spray-extra-dialog .spray-extra-scope{color:#50657b}
+.spray-extra-dialog :is(select,input:not([type="checkbox"])){min-height:44px;font:inherit;font-size:16px;min-width:0}
+.spray-extra-dialog fieldset{min-width:0;padding:0;border:0}
+.spray-extra-dialog legend{margin-bottom:6px;font-weight:700}
+.spray-extra-field-list{max-height:min(45dvh,360px);overflow:auto;border:1px solid #dce5ef;border-radius:8px}
+.spray-extra-field-list label{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;min-height:44px;margin:0;padding:6px 10px;box-sizing:border-box;border-bottom:1px solid #dce5ef;cursor:pointer}
+.spray-extra-field-list label:last-child{border-bottom:0}
+.spray-extra-field-list label span{overflow-wrap:anywhere}
+.spray-extra-field-list input{margin:0;accent-color:#1673d1;width:18px;height:18px}
+.spray-extra-field-list small{display:block;color:#50657b}
+.spray-extra-field-list p{padding:0 10px}
+.spray-extra-dialog footer{display:flex;flex-wrap:wrap;justify-content:end;gap:8px}
+.spray-extra-dialog footer button{min-height:44px;font:inherit}
+.spray-compact-table td.spray-extra-excluded{background:#e7edf2}
+@media(max-width:820px){.spray-extra-filter-actions .btn-add-quick{min-width:44px;min-height:44px}}
 
 #spray-summary-selection.spray-summary-selection-toolbar{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);z-index:1000;display:flex;gap:8px;align-items:center;padding:8px;background:white;border:1px solid #dce5ef;border-radius:12px;box-shadow:0 4px 18px #102c4d25}
 #spray-summary-selection[hidden]{display:none}
