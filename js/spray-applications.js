@@ -59,6 +59,9 @@
             async saveExtraPlan(id,changes){
                 check(await client.rpc('save_spray_extra_plan',{p_application:id,p_changes:changes}));
             },
+            async archiveExtra(id){
+                check(await client.rpc('archive_spray_extra_column',{p_application:id}));
+            },
             async saveBatch(rows,fields){
                 if(!Array.isArray(rows)||!rows.length||rows.length>1000)throw Error('Altere entre 1 e 1000 aplicações por lote.');
                 const unique=new Set();

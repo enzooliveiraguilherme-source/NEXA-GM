@@ -22,13 +22,13 @@
         if(nextScope!==scope){scope=nextScope;if(dialog?.open)dialog.close();}
         syncActions();
     }
-    function openDialog(title,body,submitLabel,submit){
+    function openDialog(title,body,submitLabel,submit,footerAction=''){
         if(dialog?.open)return null;
         const view=document.createElement('dialog');dialog=view;
         view.className='spray-map-status-dialog spray-extra-dialog';
         view.setAttribute('aria-labelledby','spray-extra-title');
         const {currentCultura,currentAno}=input.state;
-        view.innerHTML=`<form><h2 id="spray-extra-title">${escape(title)}</h2><p class="spray-extra-scope">Safra ${escape(currentAno)} · ${escape(currentCultura)}</p>${body}<p role="alert"></p><footer><button type="button" data-extra-cancel>Cancelar</button><button type="submit" class="btn-primary">${escape(submitLabel)}</button></footer></form>`;
+        view.innerHTML=`<form><h2 id="spray-extra-title">${escape(title)}</h2><p class="spray-extra-scope">Safra ${escape(currentAno)} · ${escape(currentCultura)}</p>${body}<p role="alert"></p><footer>${footerAction}<button type="button" data-extra-cancel>Cancelar</button><button type="submit" class="btn-primary">${escape(submitLabel)}</button></footer></form>`;
         document.body.appendChild(view);
         const form=view.querySelector('form'),cancel=form.querySelector('[data-extra-cancel]'),save=form.querySelector('[type="submit"]');
         let saving=false;
@@ -73,6 +73,13 @@
         };
         view.showModal();
     }
+    function openArchive(column){
+        if(!input?.canEdit||input.pending||input.error||!input.catalog.some(item=>item.id===column.id))return;
+        const modal=openDialog(`Remover ${column.name}?`,
+            '<p>A coluna sairá da tabela e dos filtros. Os lançamentos já gravados ficarão preservados no histórico.</p>',
+            'Remover aplicação',async()=>input.archive(column.id));
+        modal?.view.showModal();
+    }
     function openPlan(key,includeField){
         if(!input?.canEdit||input.pending||input.error||!O.isExtraKey(key))return;
         const column=input.catalog.find(item=>O.extraKey(item.id)===key);if(!column)return;
@@ -97,7 +104,7 @@
                     changes.push({farm:field.farm,field:field.field,version:row?.version??null,selected:check.checked});
                 }
                 await input.savePlan(column.id,changes);
-            });
+            },'<button type="button" class="spray-extra-remove" data-extra-remove>Remover aplicação</button>');
         if(!modal)return;
         const {form,save,view}=modal,checks=[...form.querySelectorAll('input[type="checkbox"]')];
         function updateArea(){
@@ -105,6 +112,7 @@
             form.querySelector('[data-extra-area]').textContent=`${selected.length} talhões · ${hectares(selected.reduce((sum,field)=>sum+area(field),0))}`;
         }
         save.disabled=!checks.length;form.onchange=updateArea;
+        form.querySelector('[data-extra-remove]').onclick=()=>{view.close();openArchive(column);};
         updateArea();view.showModal();
     }
     root.SprayExtra=Object.freeze({refresh,syncActions,openPlan});

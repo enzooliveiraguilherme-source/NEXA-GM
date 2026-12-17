@@ -87,6 +87,7 @@ body[data-page="portal"] .modal-backdrop{align-items:center;justify-content:cent
 .spray-extra-field-list p{padding:0 10px}
 .spray-extra-dialog footer{display:flex;flex-wrap:wrap;justify-content:end;gap:8px}
 .spray-extra-dialog footer button{min-height:44px;font:inherit}
+.spray-extra-dialog footer .spray-extra-remove{margin-inline-end:auto;color:#a32020}
 .spray-compact-table td.spray-extra-excluded{background:#e7edf2}
 @media(max-width:820px){.spray-extra-filter-actions .btn-add-quick{min-width:44px;min-height:44px}}
 

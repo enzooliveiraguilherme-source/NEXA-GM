@@ -273,7 +273,7 @@
         root.SpraySummary?.refresh(state,{features,rows:overviewConfirmed(),loading:loading||!loadedKey,error,
             pending:busy||!!grid.size||!!autoError,catalog:catalog()});
         root.SprayExtra?.refresh({state,canEdit:canEdit(),catalog:catalog(),rows:extraRows,fields,features,
-            pending:loading||busy||!loadedKey||!!grid.size||!!error, error:extraError,create:createExtra,savePlan:saveExtraPlan});
+            pending:loading||busy||!loadedKey||!!grid.size||!!error, error:extraError,create:createExtra,savePlan:saveExtraPlan,archive:archiveExtra});
         renderOverview();
         el('add').disabled = !canEdit() || loading || busy || !!error || !fields.length || !!grid.size;
         el('inputs').disabled = busy || !canEdit();
@@ -570,6 +570,18 @@
         busy=true;render();
         try{await repo().saveExtraPlan(id,changes);loadedKey='';await load();}
         finally{busy=false;render();}
+    }
+    async function archiveExtra(id){
+        canPlanExtra();
+        if(!catalog().some(column=>column.id===id))throw Error('A aplicação mudou. Selecione novamente.');
+        busy=true;render();
+        try{
+            await repo().archiveExtra(id);
+            const key=O.extraKey(id);
+            if(mapApplication===key)mapApplication='all';
+            if(filters.application===key)filters.application='all';
+            loadedKey='';await load();
+        }finally{busy=false;render();}
     }
     root.SprayControl=Object.freeze({refresh,style,popup,selectFeature,saveMapStatus,reportData,mapColors:Object.freeze({...colors})});
 })(typeof window !== 'undefined'?window:globalThis);
