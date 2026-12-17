@@ -11,6 +11,7 @@
     const fieldKey = (farm, field) => JSON.stringify([farm, field]);
     const extraKey = id => 'extra:' + id;
     const isExtraKey = key => typeof key === 'string' && key.startsWith('extra:');
+    const isPlannableKey = key => key === 'fung4' || isExtraKey(key);
     const rowKey = row => row.plantingId ? `${row.plantingId}:${row.stage}` : isIndependent(row.stage)?independentKey(row.farm,row.field,row.year,row.culture,row.stage):row.id;
     const isCompleted = row => !!(row.actual || row.completedWithoutDate);
     // Calculated dates are a reference, not a confirmed work plan.
@@ -78,7 +79,10 @@
             if (!record?.id || !projected.planted || !projected.plantingDate) continue;
             const schedule = scheduleIndex.get(record.id) || { actuals: {}, fourth: false };
             let base = projected.plantingDate, provisional = false;
-            const fourth = schedule.fourth || metadata.has(`${record.id}:fung4`);
+            const fourthMetadata = metadata.get(`${record.id}:fung4`);
+            const fourthPlan = context.fourthPlan?.get(record.id);
+            const fourthExecuted = !!(schedule.actuals.fung4 || fourthMetadata?.started || isCompleted(fourthMetadata || {}));
+            const fourth = fourthExecuted || (fourthPlan?.included ?? (schedule.fourth || !!fourthMetadata));
             for (const step of S.steps) {
                 const extra = metadata.get(`${record.id}:${step.id}`) || {};
                 const optional = step.id === 'fung4' && !fourth;
@@ -87,6 +91,7 @@
                     farm: field.farm, field: field.field, fieldKey: key, culture: context.culture, year: context.year,
                     name: step.name, area: extra.area ?? projected.plantedArea, planned, actual,
                     autoDate: !extra.planned, provisional: !actual && provisional, optional,
+                    ...(step.id==='fung4'&&fourthPlan?{fourthPlanVersion:fourthPlan.version,plannedOut:optional&&!fourthPlan.included}:{}),
                     scheduleVersion: schedule.version ?? null, plantingDate: projected.plantingDate,
                     product: extra.product || '', dose: extra.dose ?? null, doseUnit: extra.doseUnit || 'L/ha',
                     responsible: extra.responsible || '', notes: extra.notes || '', status: optional ? 'optional' : status(planned, actual, current,extra.completedWithoutDate) });
@@ -209,7 +214,7 @@
         if (String(row.product || '').length > 150 || String(row.responsible || '').length > 150 || String(row.notes || '').length > 2000) throw Error('Confira o tamanho dos textos informados.');
         return true;
     }
-    const api = Object.freeze({ fieldKey, extraKey, isExtraKey, rowKey, status, tableStatus, quickUpdate, isCompleted, build, filter, sort, summarize, areaSummary, dashboardSummary, mapStatus, validate, applicationKey, matchesApplication, applicationOptions, matrix,independentSteps,isIndependent,independentKey });
+    const api = Object.freeze({ fieldKey, extraKey, isExtraKey, isPlannableKey, rowKey, status, tableStatus, quickUpdate, isCompleted, build, filter, sort, summarize, areaSummary, dashboardSummary, mapStatus, validate, applicationKey, matchesApplication, applicationOptions, matrix,independentSteps,isIndependent,independentKey });
     root.SprayOperations = api;
     if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

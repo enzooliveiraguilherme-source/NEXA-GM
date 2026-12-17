@@ -62,6 +62,18 @@
             async archiveExtra(id){
                 check(await client.rpc('archive_spray_extra_column',{p_application:id}));
             },
+            async listFourthPlan(plantingIds){
+                const rows=new Map();
+                for(let start=0;start<plantingIds.length;start+=80){
+                    const data=check(await client.from('spray_fourth_field_plan').select('planting_record_id,included,version')
+                        .in('planting_record_id',plantingIds.slice(start,start+80)))||[];
+                    for(const row of data)rows.set(row.planting_record_id,{included:row.included,version:row.version});
+                }
+                return rows;
+            },
+            async saveFourthPlan(changes){
+                check(await client.rpc('save_spray_fourth_field_plan',{p_changes:changes}));
+            },
             async saveBatch(rows,fields){
                 if(!Array.isArray(rows)||!rows.length||rows.length>1000)throw Error('Altere entre 1 e 1000 aplicações por lote.');
                 const unique=new Set();

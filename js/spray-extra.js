@@ -10,7 +10,7 @@
     function syncActions(){
         for(const button of document.querySelectorAll('[data-spray-extra-add],[data-spray-extra-plan]')){
             const select=button.dataset.sprayExtraPlan&&document.getElementById(button.dataset.sprayExtraPlan);
-            button.hidden=!input?.canEdit||!!(select&&!O.isExtraKey(select.value));
+            button.hidden=!input?.canEdit||!!(select&&!O.isPlannableKey(select.value));
             button.disabled=!!input?.pending;
             button.onclick=select?()=>openPlan(select.value):openCreate;
         }
@@ -81,30 +81,34 @@
         modal?.view.showModal();
     }
     function openPlan(key,includeField){
-        if(!input?.canEdit||input.pending||input.error||!O.isExtraKey(key))return;
-        const column=input.catalog.find(item=>O.extraKey(item.id)===key);if(!column)return;
+        const isFourth=key==='fung4';
+        if(!input?.canEdit||input.pending||!O.isPlannableKey(key)||(isFourth?input.fourthError:input.error))return;
+        const column=isFourth?{name:'4º Fungicida'}:input.catalog.find(item=>O.extraKey(item.id)===key);if(!column)return;
         const enabled=new Set(input.features.filter(feature=>!feature.properties.OperationalArchived)
             .map(({properties:p})=>O.fieldKey(p.Fazenda,p.Campo)));
-        const entries=new Map(input.rows.filter(row=>row.extraId===column.id).map(row=>[O.fieldKey(row.farm,row.field),row]));
-        const fields=input.fields.filter(field=>enabled.has(field.key)&&field.area>0)
+        const rows=isFourth?input.fourthRows:input.rows.filter(row=>row.extraId===column.id);
+        const entries=new Map(rows.map(row=>[O.fieldKey(row.farm,row.field),row]));
+        const selected=row=>!!(row&&!row.deleted&&!row.optional);
+        const fields=input.fields.filter(field=>enabled.has(field.key)&&field.area>0&&(!isFourth||entries.has(field.key)))
             .sort((a,b)=>a.farm.localeCompare(b.farm,'pt-BR')||a.field.localeCompare(b.field,'pt-BR',{numeric:true}));
         const farm=input.state.currentFazenda,group=input.state.currentGleba;
         const area=field=>entries.get(field.key)?.area??field.area;
         const modal=openDialog(`Planejar talhões · ${column.name}`,
             `<p>${escape(farm&&farm!=='ALL'?farm:group&&group!=='ALL'?`Gleba ${group}`:'Talhões no mapa')}</p><fieldset><legend>Talhões da aplicação</legend><div class="spray-extra-field-list">${fields.map((field,index)=>{
-                const row=entries.get(field.key),selected=row&&!row.deleted;
-                const locked=selected&&(row.started||O.isCompleted(row));
-                return `<label><input type="checkbox" value="${index}"${selected||field.key===includeField?' checked':''}${locked?' disabled':''}><span>${escape(field.field)} · ${escape(field.farm)}${locked?'<small>Execução registrada</small>':''}</span><strong>${hectares(area(field))}</strong></label>`;
-            }).join('')||'<p>Nenhum talhão disponível no filtro atual.</p>'}</div></fieldset><p role="status" data-extra-area></p>`,
+                const row=entries.get(field.key),included=selected(row);
+                const locked=included&&(row.started||O.isCompleted(row));
+                return `<label><input type="checkbox" value="${index}"${included||field.key===includeField?' checked':''}${locked?' disabled':''}><span>${escape(field.field)} · ${escape(field.farm)}${locked?'<small>Execução registrada</small>':''}</span><strong>${hectares(area(field))}</strong></label>`;
+            }).join('')||(isFourth?'<p>Nenhum talhão com plantio registrado disponível neste filtro.</p>':'<p>Nenhum talhão disponível no filtro atual.</p>')}</div></fieldset><p role="status" data-extra-area></p>`,
             'Salvar planejamento',async()=>{
                 const changes=[];
                 for(const check of checks){
                     const field=fields[Number(check.value)],row=entries.get(field.key);
-                    if(check.checked===!!(row&&!row.deleted))continue;
-                    changes.push({farm:field.farm,field:field.field,version:row?.version??null,selected:check.checked});
+                    if(check.checked===selected(row))continue;
+                    changes.push(isFourth?{plantingId:row.plantingId,version:row.fourthPlanVersion??null,selected:check.checked}:
+                        {farm:field.farm,field:field.field,version:row?.version??null,selected:check.checked});
                 }
-                await input.savePlan(column.id,changes);
-            },'<button type="button" class="spray-extra-remove" data-extra-remove>Remover aplicação</button>');
+                if(isFourth)await input.saveFourthPlan(changes);else await input.savePlan(column.id,changes);
+            },isFourth?'':'<button type="button" class="spray-extra-remove" data-extra-remove>Remover aplicação</button>');
         if(!modal)return;
         const {form,save,view}=modal,checks=[...form.querySelectorAll('input[type="checkbox"]')];
         function updateArea(){
@@ -112,7 +116,7 @@
             form.querySelector('[data-extra-area]').textContent=`${selected.length} talhões · ${hectares(selected.reduce((sum,field)=>sum+area(field),0))}`;
         }
         save.disabled=!checks.length;form.onchange=updateArea;
-        form.querySelector('[data-extra-remove]').onclick=()=>{view.close();openArchive(column);};
+        const remove=form.querySelector('[data-extra-remove]');if(remove)remove.onclick=()=>{view.close();openArchive(column);};
         updateArea();view.showModal();
     }
     root.SprayExtra=Object.freeze({refresh,syncActions,openPlan});

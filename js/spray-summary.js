@@ -37,7 +37,7 @@
         return {buckets,plannedArea,appliedArea:buckets.applied.area,progress:plannedArea?100*buckets.applied.area/plannedArea:0};
     }
     function applicationOptions(rows,catalog){
-        return O.applicationOptions(rows.filter(eligible),catalog).filter(option=>!['all','fungicide','insecticide'].includes(option.key));
+        return O.applicationOptions(rows.filter(row=>eligible(row)||row.stage==='fung4'),catalog).filter(option=>!['all','fungicide','insecticide'].includes(option.key));
     }
     function scopeDetails(state,farms=root.portalFarms||[]){
         const farm=state?.currentFazenda,gleba=state?.currentGleba;
@@ -54,7 +54,7 @@
         const seen=new Set(),fields=[];
         for(const feature of features){const p=feature.properties||{},key=O.fieldKey(p.Fazenda,p.Campo);if(seen.has(key)||p.OperationalArchived)continue;seen.add(key);
             const fieldRows=byField.get(key)||[];
-            fields.push({feature,status:O.isExtraKey(application)&&!fieldRows.length?'excluded':fieldStatus(fieldRows,current),rows:fieldRows});}
+            fields.push({feature,status:O.isPlannableKey(application)&&!fieldRows.length?'excluded':fieldStatus(fieldRows,current),rows:fieldRows});}
         const scoped=selected.filter(row=>seen.has(O.fieldKey(row.farm,row.field)));
         return {rows:scoped,fields,totals:summarize(scoped,current),application,current};
     }
@@ -74,7 +74,7 @@
         const p=feature.properties||{},key=O.fieldKey(p.Fazenda,p.Campo);
         const rows=model.fields.find(field=>O.fieldKey(field.feature.properties.Fazenda,field.feature.properties.Campo)===key)?.rows||[];
         if(!rows.length){
-            if(O.isExtraKey(application))root.SprayExtra?.openPlan(application,key);
+            if(O.isPlannableKey(application))root.SprayExtra?.openPlan(application,key);
             else root.alert?.('Este talhão não tem a aplicação selecionada. Cadastre-a na tabela.');
             return true;
         }
@@ -153,7 +153,7 @@
         host.innerHTML=`<div class="kpi-cards-grid">${cards.map(([title,value,sub],i)=>`<div class="kpi-card card-${i===0?'planejada':i===1?'realizada':'progresso'}"><div class="kpi-data"><span class="kpi-title">${title}</span><strong class="kpi-value">${value}</strong><span class="kpi-subtitle">${sub}</span></div></div>`).join('')}</div>`+
             `<div class="progress-bar-section"><div class="progress-bar-label-row"><span>Andamento da aplicação</span><strong>${pct(t.progress)} aplicado</strong></div><div class="segmented-progress-track" role="progressbar" aria-label="Área aplicada" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${t.progress.toFixed(2)}">${['applied','in_progress','not_applied'].map(key=>`<div class="progress-segment" style="width:${t.plannedArea?100*t.buckets[key].area/t.plannedArea:0}%;background:${colors[key]}"></div>`).join('')}</div></div>`+
             `<div class="status-summary-grid">${['applied','in_progress','not_applied'].map(key=>`<div class="status-pill"><div class="status-pill-header"><span class="status-dot" style="background:${colors[key]}"></span><strong>${labels[key]}</strong></div><span class="status-ha">${ha(t.buckets[key].area)}</span><span class="status-count">${count(t.buckets[key].count)}</span></div>`).join('')}</div>`+
-            `<p class="spray-map-note">${input.pending?'Aguardando confirmação das alterações da tabela. ':''}${O.isExtraKey(application)?'Cinza indica talhões fora do planejamento e da área total.':'Não aplicado: sem início ou conclusão registrados, inclusive aplicações futuras ou sem data.'}</p>`;
+            `<p class="spray-map-note">${input.pending?'Aguardando confirmação das alterações da tabela. ':''}${O.isPlannableKey(application)?'Cinza indica talhões fora do planejamento e da área total.':'Não aplicado: sem início ou conclusão registrados, inclusive aplicações futuras ou sem data.'}</p>`;
     }
     function refresh(nextState,data){
         state=nextState;input=data;
@@ -206,7 +206,7 @@
         const missing=await root.OperationExport.drawMap(ctx,{fields:data.fields.map(row=>({...row,color:colors[row.status]})),satellite:data.satellite},{x:64,y:483,w:1112,h:900});
         ['applied','in_progress','not_applied'].forEach((key,i)=>{const x=64+i*379,b=t.buckets[key];box(ctx,x,1407,354,116,'white');box(ctx,x+20,1428,20,20,colors[key],4);text(ctx,labels[key],x+54,1447,22,'#102c4d',true,275);text(ctx,ha(b.area),x+20,1480,25,'#102c4d',true,314);text(ctx,count(b.count),x+20,1506,18,'#607086',false,314);});
         text(ctx,'Não aplicado: sem início ou conclusão registrados.',64,1570,18,'#607086');
-        text(ctx,O.isExtraKey(data.application)?'Cinza indica talhões fora do planejamento e da área total.':'Inclui aplicações futuras, sem data ou sem registro de execução.',64,1605,18,'#607086');
+        text(ctx,O.isPlannableKey(data.application)?'Cinza indica talhões fora do planejamento e da área total.':'Inclui aplicações futuras, sem data ou sem registro de execução.',64,1605,18,'#607086');
         text(ctx,'Em andamento considera a área da aplicação, sem estimar execução parcial.',64,1640,18,'#607086');
         if(missing)text(ctx,'Parte do satélite não carregou; talhões e totais preservados.',64,1675,17,'#607086');
         text(ctx,'NEXA | Emitido em '+data.issued,64,1710,18,'#607086');

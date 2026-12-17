@@ -14,6 +14,7 @@
     let mode='grid',mapApplication='all',mapRows=[],mapDashboardCollapsed=false;
     let autoError='',focusAfterSave=null,quick=null,showFieldInfo=false,overviewExpanded=false,overviewRows=[];
     let extraCatalog=[],extraRows=[],extraError='',extraScope='';
+    let fourthPlan=new Map(),fourthError='';
     let state, features = [], schedules = [], saved = [], fields = [], all = [], visible = [], selectedField = '', selectedRow = '',
         loadedKey = '', scope = '', request = 0, loading = false, busy = false, error = '', message = '', editing = null, order = 'planned', direction = 1;
     const filters = { farm:'', field:'', application:'all', status:'', from:'', to:'', search:'', deleted:false, table:true };
@@ -23,13 +24,14 @@
     const extrasVisible = () => canEdit()&&extraScope===extraContext();
     const catalog = () => extrasVisible()?extraCatalog:[];
     const recorded = () => extrasVisible()?[...saved,...extraRows]:saved;
+    const operationContext = () => ({year:state.currentAno,culture:state.currentCultura,fourthPlan});
     function prepare() {
         const projected=grid.project(schedules,recorded());
         const built = O.build(features, Object.values(state.cloudStore?.getRecords() || {}), projected.schedules, projected.saved,
-            { year:state.currentAno, culture:state.currentCultura });
+            operationContext());
         fields = built.fields; all = built.applications;
         visible = O.sort(O.filter(all, filters), order, direction);
-        const confirmed=grid.size?O.build(features,Object.values(state.cloudStore?.getRecords()||{}),schedules,recorded(),{year:state.currentAno,culture:state.currentCultura}).applications:all;
+        const confirmed=grid.size?O.build(features,Object.values(state.cloudStore?.getRecords()||{}),schedules,recorded(),operationContext()).applications:all;
         overviewRows=O.filter(confirmed,filters);
         mapRows=O.filter(confirmed,{application:mapApplication,deleted:false});
     }
@@ -81,7 +83,7 @@
         selectedField=row.fieldKey;selectedRow=row.key;updateMap();
     }
     function cell(row,column){
-        const value=row.optional&&column==='planned'?'':row[column]??'',editable=canEdit()&&!busy&&!loading&&!error&&!row.deleted;
+        const value=row.optional&&column==='planned'?'':row[column]??'',editable=canEdit()&&!busy&&!loading&&!error&&!row.deleted&&!row.plannedOut;
         const completedLabel=column==='actual'&&row.completedWithoutDate&&!row.actual?'<small>Aplicada · sem data</small>':'';
         if(!editable)return completedLabel||(['planned','actual','started'].includes(column)?date(value):escape(value||'—'));
         const type=['planned','actual','started'].includes(column)?'date':['dose','area'].includes(column)?'number':'text';
@@ -109,7 +111,7 @@
         }else hideQuickDialog();
     }
     function openQuick(row) {
-        if(!canEdit()||busy||loading||error||row.deleted)return;
+        if(!canEdit()||busy||loading||error||row.deleted||row.plannedOut)return;
         if(grid.size){message='Salve ou descarte as alterações pendentes antes de editar outra célula.';render();return;}
         quick={key:row.key,status:O.tableStatus(row),date:row.completedWithoutDate&&!row.actual?'':row.actual||row.started||(row.optional?'':row.planned)||'',error:''};
         editing=null;el('form').hidden=true;quietSelect(row);
@@ -136,7 +138,7 @@
     function matrixTable(){
         const shown=catalog().filter(column=>O.matchesApplication({extraId:column.id,name:column.name},filters.application));
         const matrix=O.matrix(visible,shown);
-        if(O.isExtraKey(filters.application)&&!filters.deleted&&!filters.status&&!filters.from&&!filters.to&&!filters.search){
+        if(O.isPlannableKey(filters.application)&&!filters.deleted&&!filters.status&&!filters.from&&!filters.to&&!filters.search){
             const listed=new Set(matrix.rows.map(field=>field.key));
             for(const field of fields)if(!listed.has(field.key)&&(!filters.farm||field.farm===filters.farm)&&(!filters.field||field.key===filters.field)){
                 matrix.rows.push({...field,cells:new Map()});
@@ -152,12 +154,13 @@
             const editable=canEdit()&&!busy&&!loading&&!error&&!row.deleted;
             return `<div class="spray-compact-cell ${status}${grid.has(row.key)?' has-draft':''}" data-spray-row="${escape(row.key)}" title="${escape(title)}">${editable?`<button type="button" class="spray-date-button" data-spray-action="quick" data-spray-key="${escape(row.key)}" aria-label="${escape(title+' · Editar data e cor')}">${escape(label)||'&nbsp;'}</button>`:`<span class="spray-date-value" aria-label="${escape(title)}">${escape(label)||'&nbsp;'}</span>`}</div>`;
         };
-        return `<table class="spray-matrix spray-compact-table"><thead><tr><th scope="col"><button type="button" data-spray-sort="field">Talhão / Fazenda</button></th><th scope="col" class="spray-field-info">Variedade</th><th scope="col" class="spray-field-info">Hectares</th><th scope="col" class="spray-field-info">Plantio</th><th scope="col" class="spray-field-info" title="Dias após o plantio">DAP</th>${matrix.columns.map(column=>`<th scope="col">${escape(heading(column))}${O.isExtraKey(column.key)&&canEdit()?` <button type="button" data-spray-extra-column="${escape(column.key)}" aria-label="Planejar talhões de ${escape(column.label)}" title="Planejar talhões"${busy||grid.size?' disabled':''}><i class="fa-solid fa-list-check" aria-hidden="true"></i></button>`:''}</th>`).join('')}</tr></thead><tbody>`+matrix.rows.map(field=>{
+        return `<table class="spray-matrix spray-compact-table"><thead><tr><th scope="col"><button type="button" data-spray-sort="field">Talhão / Fazenda</button></th><th scope="col" class="spray-field-info">Variedade</th><th scope="col" class="spray-field-info">Hectares</th><th scope="col" class="spray-field-info">Plantio</th><th scope="col" class="spray-field-info" title="Dias após o plantio">DAP</th>${matrix.columns.map(column=>`<th scope="col">${escape(heading(column))}${O.isPlannableKey(column.key)&&canEdit()?` <button type="button" data-spray-extra-column="${escape(column.key)}" aria-label="Planejar talhões de ${escape(column.label)}" title="Planejar talhões"${busy||grid.size?' disabled':''}><i class="fa-solid fa-list-check" aria-hidden="true"></i></button>`:''}</th>`).join('')}</tr></thead><tbody>`+matrix.rows.map(field=>{
             const info=fields.find(item=>item.key===field.key)||{};
             const dap=info.plantingDate?Math.round((S.time(S.today())-S.time(info.plantingDate))/86400000):null;
             return `<tr data-spray-field-key="${escape(field.key)}" class="spray-field-row"><th scope="row"><button type="button" data-spray-field-select="${escape(field.key)}">${escape(field.field)}<small>${escape(field.farm)}</small></button></th><td class="spray-field-info">${escape(info.variety)}</td><td class="spray-field-info">${Number(info.area||0).toLocaleString('pt-BR',{maximumFractionDigits:2})}</td><td class="spray-field-info">${info.plantingDate?date(info.plantingDate).slice(0,6)+info.plantingDate.slice(2,4):''}</td><td class="spray-field-info">${dap===null?'':dap}</td>`+matrix.columns.map(column=>{
                 const cells=field.cells.get(column.key)||[];
-                return O.isExtraKey(column.key)&&!cells.length?'<td class="spray-extra-excluded" title="Fora do planejamento"></td>':`<td>${cells.map(applicationCell).join('')}</td>`;
+                const excluded=O.isPlannableKey(column.key)&&(!cells.length||cells.every(row=>row.plannedOut||(filters.application==='fung4'&&row.optional)));
+                return excluded?'<td class="spray-extra-excluded" title="Fora do planejamento"></td>':`<td>${cells.map(applicationCell).join('')}</td>`;
             }).join('')+'</tr>';
         }).join('')+'</tbody></table>';
     }
@@ -166,7 +169,7 @@
         return `<table class="spray-operations-table"><caption>Lista editável · selecione células ou registros para atualizar em conjunto</caption><thead><tr><th>Selecionar</th>`+columns.map(([key,label])=>`<th scope="col" aria-sort="${order===key?direction===1?'ascending':'descending':'none'}"><button type="button" data-spray-sort="${key}">${label}${order===key?direction===1?' ↑':' ↓':''}</button></th>`).join('')+'<th scope="col">Ações</th></tr></thead><tbody>'+visible.map(row=>`<tr data-spray-field-key="${escape(row.fieldKey)}" data-spray-row="${escape(row.key)}" class="${grid.has(row.key)?'has-draft ':''}${row.deleted?'deleted':''}"><td>${selection(row)}</td>`+columns.map(([key])=>`<td>${key==='status'?`<span class="spray-status ${O.tableStatus(row)}">${row.deleted?'Excluída':tableNames[O.tableStatus(row)]}</span>`:['product','dose','doseUnit','area','planned','started','actual','responsible','notes'].includes(key)?cell(row,key):escape(row[key])}</td>`).join('')+`<td><button type="button" data-spray-action="map" data-spray-key="${escape(row.key)}">Mapa</button>${canEdit()&&!(row.extraId&&row.deleted)?`<button type="button" data-spray-action="${row.deleted?'restore':'edit'}" data-spray-key="${escape(row.key)}"${busy||grid.size?' disabled':''}>${row.deleted?'Restaurar':'Detalhes'}</button>${row.deleted||row.extraId?'':`<button type="button" data-spray-action="delete" data-spray-key="${escape(row.key)}"${busy||grid.size?' disabled':''}>Excluir</button>`}`:''}</td></tr>`).join('')+'</tbody></table>';
     }
     function editCell(row,column,value){
-        if(!canEdit()||busy||loading||error||row.deleted)return;
+        if(!canEdit()||busy||loading||error||row.deleted||row.plannedOut)return;
         if(!grid.has(row.key)&&grid.size>=1000){message='O limite é de 1000 aplicações por lote. Salve as alterações antes de continuar.';return;}
         const field=fields.find(field=>field.key===row.fieldKey);
         if(!field)return;
@@ -273,6 +276,7 @@
         root.SpraySummary?.refresh(state,{features,rows:overviewConfirmed(),loading:loading||!loadedKey,error,
             pending:busy||!!grid.size||!!autoError,catalog:catalog()});
         root.SprayExtra?.refresh({state,canEdit:canEdit(),catalog:catalog(),rows:extraRows,fields,features,
+            fourthRows:all.filter(row=>row.stage==='fung4'&&!row.deleted),fourthError,saveFourthPlan,
             pending:loading||busy||!loadedKey||!!grid.size||!!error, error:extraError,create:createExtra,savePlan:saveExtraPlan,archive:archiveExtra});
         renderOverview();
         el('add').disabled = !canEdit() || loading || busy || !!error || !fields.length || !!grid.size;
@@ -341,7 +345,7 @@
         previewForm();
     }
     function openForm(row) {
-        if(!canEdit()||busy||loading||error)return;
+        if(!canEdit()||busy||loading||error||row?.plannedOut)return;
         if(grid.size){message='Salve ou descarte as alterações da grade antes de abrir detalhes individuais.';render();return;}
         quick=null;editing=row?{...row}:{};
         el('form').hidden=false;el('form-error').textContent='';
@@ -377,10 +381,12 @@
         const requestedExtraScope=extraContext();
         if(!loadExtras||extraScope!==requestedExtraScope){extraCatalog=[];extraRows=[];extraError='';}
         loadedKey=key;const token=++request;loading=true;error='';render();
-        try{const [apps,dates,extras]=await Promise.all([repo().list(farms,state.currentAno,state.currentCultura),root.SprayRepository.create(root.supabaseClient).list(ids),
-            loadExtras?repo().listExtras(farms,state.currentAno,state.currentCultura).catch(failure=>({error:failure.message})):null]);
+        try{const repository=repo(),[apps,dates,extras,fourth]=await Promise.all([repository.list(farms,state.currentAno,state.currentCultura),root.SprayRepository.create(root.supabaseClient).list(ids),
+            loadExtras?repository.listExtras(farms,state.currentAno,state.currentCultura).catch(failure=>({error:failure.message})):null,
+            root.SprayExtra?repository.listFourthPlan([...new Set(ids)]).then(rows=>({rows})).catch(failure=>({error:failure.message})):null]);
             if(token!==request)return;saved=apps;schedules=dates;
             extraCatalog=extras?.catalog||[];extraRows=extras?.rows||[];extraError=extras?.error||'';extraScope=requestedExtraScope;
+            fourthPlan=fourth?.rows||new Map();fourthError=fourth?.error||'';
         }catch(failure){if(token===request)error=failure.message;}
         finally{if(token===request){loading=false;render();}}
     }
@@ -503,7 +509,7 @@
     let day=S.today();root.setInterval?.(()=>{if(state?.currentTab==='pulverizacao'&&day!==S.today()){day=S.today();render();}},60000);
     function overviewConfirmed(){
         return grid.size?O.build(features,Object.values(state.cloudStore?.getRecords()||{}),schedules,recorded(),
-            {year:state.currentAno,culture:state.currentCultura}).applications:all;
+            operationContext()).applications:all;
     }
     root.addEventListener?.('beforeunload',event=>{if(grid.size){event.preventDefault();event.returnValue='';}});
     function reportData({wholeFarm=false}={}) {
@@ -541,9 +547,9 @@
         try{await repo().saveBatch(updated,fields);loadedKey='';await load();if(error)throw Error('Salvo no banco, mas não foi possível recarregar. Atualize os dados antes de editar novamente.');}
         finally{busy=false;render();updateMap();}
     }
-    function canPlanExtra(){
+    function canPlanExtra(problem=extraError){
         if(!canEdit()||state.currentTab!=='pulverizacao'||busy||loading||error||grid.size||autoError||!loadedKey)throw Error('Aguarde os dados e salve as alterações pendentes antes de planejar.');
-        if(extraError)throw Error('As novas aplicações estão indisponíveis. Recarregue para tentar novamente.');
+        if(problem)throw Error('O planejamento está indisponível. Recarregue os dados para tentar novamente.');
     }
     async function createExtra(name){
         canPlanExtra();
@@ -569,6 +575,13 @@
         if(changes.some(change=>!available.has(O.fieldKey(change.farm,change.field))))throw Error('Os talhões mudaram. Selecione novamente.');
         busy=true;render();
         try{await repo().saveExtraPlan(id,changes);loadedKey='';await load();}
+        finally{busy=false;render();}
+    }
+    async function saveFourthPlan(changes){
+        canPlanExtra(fourthError);
+        if(!changes.length)return;
+        busy=true;render();
+        try{await repo().saveFourthPlan(changes);loadedKey='';await load();}
         finally{busy=false;render();}
     }
     async function archiveExtra(id){
