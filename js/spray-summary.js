@@ -203,10 +203,11 @@
         cards.forEach(([title,value,sub,color],i)=>{const x=64+i*379;box(ctx,x,260,354,164,'white');box(ctx,x,260,354,6,color,0);text(ctx,title,x+22,300,20,color,true,310);text(ctx,value,x+22,356,38,'#102c4d',true,310);text(ctx,sub,x+22,394,18,'#607086',false,310);});
         box(ctx,64,445,1112,12,colors.not_applied,6);let x=64;
         for(const key of ['applied','in_progress','not_applied']){const w=t.plannedArea?1112*t.buckets[key].area/t.plannedArea:0;if(w)box(ctx,x,445,w,12,colors[key],0);x+=w;}
-        const missing=await root.OperationExport.drawMap(ctx,{fields:data.fields.map(row=>({...row,color:colors[row.status]})),satellite:data.satellite},{x:64,y:483,w:1112,h:900});
+        const fields=data.fields.filter(row=>row.rows.length).map(row=>({feature:row.feature,color:colors[row.status]}));
+        const missing=await root.OperationExport.drawMap(ctx,{fields,satellite:data.satellite},{x:64,y:483,w:1112,h:900});
         ['applied','in_progress','not_applied'].forEach((key,i)=>{const x=64+i*379,b=t.buckets[key];box(ctx,x,1407,354,116,'white');box(ctx,x+20,1428,20,20,colors[key],4);text(ctx,labels[key],x+54,1447,22,'#102c4d',true,275);text(ctx,ha(b.area),x+20,1480,25,'#102c4d',true,314);text(ctx,count(b.count),x+20,1506,18,'#607086',false,314);});
         text(ctx,'Não aplicado: sem início ou conclusão registrados.',64,1570,18,'#607086');
-        text(ctx,O.isPlannableKey(data.application)?'Cinza indica talhões fora do planejamento e da área total.':'Inclui aplicações futuras, sem data ou sem registro de execução.',64,1605,18,'#607086');
+        text(ctx,'Inclui aplicações futuras, sem data ou sem registro de execução.',64,1605,18,'#607086');
         text(ctx,'Em andamento considera a área da aplicação, sem estimar execução parcial.',64,1640,18,'#607086');
         if(missing)text(ctx,'Parte do satélite não carregou; talhões e totais preservados.',64,1675,17,'#607086');
         text(ctx,'NEXA | Emitido em '+data.issued,64,1710,18,'#607086');

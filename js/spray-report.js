@@ -66,15 +66,16 @@
         rect(ctx,left,445,width,12,'#e2e8f0',6);
         ctx.save();ctx.beginPath();ctx.roundRect(left,445,width,12,6);ctx.clip();let segmentX=left;
         for(const [,area,,color]of legend){const segmentWidth=t.plannedArea?width*area/t.plannedArea:0;ctx.fillStyle=color;ctx.fillRect(segmentX,445,segmentWidth,12);segmentX+=segmentWidth;}ctx.restore();
-        const fields=data.farms.flatMap(farm=>farm.features.map(feature=>{const p=feature.properties||{},status=O.mapStatus(data.rows,O.fieldKey(p.Fazenda,p.Campo));
-            return {feature,color:palette[status]};}));
+        const fields=data.farms.flatMap(farm=>farm.features.flatMap(feature=>{
+            const p=feature.properties||{},status=O.mapStatus(data.rows,O.fieldKey(p.Fazenda,p.Campo));
+            return status==='empty'?[]:[{feature,color:palette[status]}];
+        }));
         const missing=await root.OperationExport.drawMap(ctx,{fields,satellite:data.satellite},{x:left,y:483,w:width,h:900});
         const gap=14,cardWidth=(width-(legend.length-1)*gap)/legend.length;
         legend.forEach(([label,area,count,color],i)=>{const x=left+i*(cardWidth+gap);rect(ctx,x,1407,cardWidth,116,'white');rect(ctx,x+16,1426,17,17,color,3);
             text(ctx,label,x+42,1442,19,ink,true,cardWidth-54);text(ctx,ha(area),x+16,1476,23,ink,true,cardWidth-32);text(ctx,`${count} aplicações`,x+16,1504,17,muted,false,cardWidth-32);});
         text(ctx,'Área aplicada: hectares das aplicações realizadas, inclusive confirmações sem data.',left,1565,17,muted,false,width);
         if(['all','fungicide','insecticide'].includes(data.application))text(ctx,'Áreas somadas por aplicação; um talhão pode participar de várias etapas.',left,1595,17,muted,false,width);
-        text(ctx,'Cinza: sem registro da aplicação neste filtro.',left,1633,17,muted,false,width);
         if(missing)text(ctx,'Parte do satélite não carregou; talhões e totais preservados.',left,1665,17,muted,false,width);
         text(ctx,`NEXA | Emitido em ${data.issued}`,left,1710,18,muted,false,1000);
         const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.92));
