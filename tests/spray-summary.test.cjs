@@ -155,3 +155,28 @@ test('build inclui pré-colheita iniciada sem previsão no amarelo e conclusão 
         not_applied: { area: 0, count: 0 }
     });
 });
+
+test('style usa a paleta da pré-colheita e restaura as cores padrão ao voltar à aplicação comum', () => {
+    const features = [feature('FE 01'), feature('FE 02'), feature('FE 03')];
+    const rows = [
+        row('preharvest', { id: 'pre-applied', field: 'FE 01', fieldKey: JSON.stringify(['FE', 'FE 01']),
+            actual: today, planned: null }),
+        row('preharvest', { id: 'pre-started', field: 'FE 02', fieldKey: JSON.stringify(['FE', 'FE 02']),
+            started: today, planned: null }),
+        row('preharvest', { id: 'pre-not-applied', field: 'FE 03', fieldKey: JSON.stringify(['FE', 'FE 03']),
+            planned: '2026-11-28' }),
+        row('post1', { id: 'post-applied', field: 'FE 01', fieldKey: JSON.stringify(['FE', 'FE 01']), actual: today }),
+        row('post1', { id: 'post-started', field: 'FE 02', fieldKey: JSON.stringify(['FE', 'FE 02']), started: today }),
+        row('post1', { id: 'post-not-applied', field: 'FE 03', fieldKey: JSON.stringify(['FE', 'FE 03']), planned: today })
+    ];
+    Summary.refresh({ currentTab: 'pulverizacao', currentSubTab: 'resumo-aplicacao', currentAno: '2026',
+        currentCultura: 'Soja', currentFazenda: 'FE', currentGleba: 'ALL', userRole: 'viewer' },
+    { features, rows, loading: false, error: '', pending: false });
+    Summary.chooseApplication('preharvest');
+    assert.deepEqual(features.map(item => Summary.style(item).fillColor), ['#ffa000', '#fff176', '#06b200']);
+
+    Summary.chooseApplication('post1');
+    assert.deepEqual(features.map(item => Summary.style(item).fillColor), [
+        Summary.colors.applied, Summary.colors.in_progress, Summary.colors.not_applied
+    ]);
+});

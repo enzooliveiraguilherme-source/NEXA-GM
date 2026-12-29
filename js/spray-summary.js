@@ -3,6 +3,8 @@
     const O=root.SprayOperations||(typeof require==='function'?require('./spray-operations.js'):null);
     const S=root.SpraySchedule||(typeof require==='function'?require('./spray-schedule.js'):null);
     const colors=Object.freeze({applied:'#06b200',in_progress:'#ffa000',not_applied:'#ed3036',excluded:'#94a3b8',loading:'#cbd5df'});
+    const harvestColors=Object.freeze({...colors,applied:colors.in_progress,in_progress:'#fff176',not_applied:colors.applied});
+    const colorsFor=key=>key==='preharvest'?harvestColors:colors;
     const labels=Object.freeze({applied:'Aplicado',in_progress:'Em andamento',not_applied:'Não aplicado',excluded:'Fora do planejamento',loading:'Carregando aplicações…'});
     const harvestLabels=Object.freeze({...labels,applied:'Executado',in_progress:'Nos próximos 7 dias'});
     const harvestNote='Amarelo indica talhões marcados como “Em andamento” ou com previsão de hoje até 7 dias à frente.';
@@ -152,9 +154,9 @@
         const button=el('export');if(button){button.hidden=!canExport(state);button.disabled=busy||input.loading||!!input.error||input.pending||!model.totals.plannedArea;button.onclick=()=>download();}
         const host=el('content');if(!host)return;
         if(input.loading||input.error){host.innerHTML=`<p class="spray-map-message" role="status">${escape(input.error||'Carregando aplicações…')}</p>`;return;}
-        const t=model.totals,labels=labelsFor(application);
+        const t=model.totals,labels=labelsFor(application),colors=colorsFor(application);
         const cards=[['ÁREA TOTAL',ha(t.plannedArea),'Área total da aplicação'],['ÁREA APLICADA',ha(t.appliedArea),'Execução confirmada'],['PROGRESSO',pct(t.progress),ha(Math.max(0,t.plannedArea-t.appliedArea))+' restantes']];
-        host.innerHTML=`<div class="kpi-cards-grid">${cards.map(([title,value,sub],i)=>`<div class="kpi-card card-${i===0?'planejada':i===1?'realizada':'progresso'}"><div class="kpi-data"><span class="kpi-title">${title}</span><strong class="kpi-value">${value}</strong><span class="kpi-subtitle">${sub}</span></div></div>`).join('')}</div>`+
+        host.innerHTML=`<div class="kpi-cards-grid" ${application==='preharvest'?'style="--spray-applied:'+colors.applied+'"':''}>${cards.map(([title,value,sub],i)=>`<div class="kpi-card card-${i===0?'planejada':i===1?'realizada':'progresso'}"><div class="kpi-data"><span class="kpi-title">${title}</span><strong class="kpi-value">${value}</strong><span class="kpi-subtitle">${sub}</span></div></div>`).join('')}</div>`+
             `<div class="progress-bar-section"><div class="progress-bar-label-row"><span>Andamento da aplicação</span><strong>${pct(t.progress)} aplicado</strong></div><div class="segmented-progress-track" role="progressbar" aria-label="Área aplicada" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${t.progress.toFixed(2)}">${['applied','in_progress','not_applied'].map(key=>`<div class="progress-segment" style="width:${t.plannedArea?100*t.buckets[key].area/t.plannedArea:0}%;background:${colors[key]}"></div>`).join('')}</div></div>`+
             `<div class="status-summary-grid">${['applied','in_progress','not_applied'].map(key=>`<div class="status-pill"><div class="status-pill-header"><span class="status-dot" style="background:${colors[key]}"></span><strong>${labels[key]}</strong></div><span class="status-ha">${ha(t.buckets[key].area)}</span><span class="status-count">${count(t.buckets[key].count)}</span></div>`).join('')}</div>`+
             `<p class="spray-map-note">${input.pending?'Aguardando confirmação das alterações da tabela. ':''}${application==='preharvest'?harvestNote:O.isPlannableKey(application)?'Cinza indica talhões fora do planejamento e da área total.':'Não aplicado: sem início ou conclusão registrados, inclusive aplicações futuras ou sem data.'}</p>`;
@@ -171,7 +173,7 @@
     function style(feature){
         const p=feature.properties||{},key=O.fieldKey(p.Fazenda,p.Campo);
         const status=input.loading||input.error?'loading':model.fields.find(row=>O.fieldKey(row.feature.properties.Fazenda,row.feature.properties.Campo)===key)?.status||'not_applied';
-        return {color:selectedFields.has(key)?'#00bfff':'#283b50',weight:selectedFields.has(key)?4:.9,fillColor:colors[status],fillOpacity:['loading','excluded'].includes(status)?.18:.95,opacity:1};
+        return {color:selectedFields.has(key)?'#00bfff':'#283b50',weight:selectedFields.has(key)?4:.9,fillColor:colorsFor(application)[status],fillOpacity:['loading','excluded'].includes(status)?.18:.95,opacity:1};
     }
     function popup(feature){
         const p=feature.properties||{},field=model.fields.find(row=>row.feature.properties.Fazenda===p.Fazenda&&row.feature.properties.Campo===p.Campo);
@@ -196,7 +198,7 @@
     }
     function box(ctx,x,y,w,h,color,r=16){ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill();}
     async function render(data){
-        const labels=labelsFor(data.application);
+        const labels=labelsFor(data.application),colors=colorsFor(data.application);
         if(!root.OperationExport?.drawMap||!root.PlantingReport?.pdfFromImages)throw Error('Atualize a página para carregar o gerador de PDF.');
         if(document.fonts)await document.fonts.ready;
         const canvas=document.createElement('canvas');canvas.width=1240;canvas.height=1754;const ctx=canvas.getContext('2d'),t=data.totals;
