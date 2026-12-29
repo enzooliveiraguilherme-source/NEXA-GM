@@ -138,3 +138,20 @@ test('pré-colheita destaca previsões de hoje até o sétimo dia e prioriza a e
     assert.equal(status({completedWithoutDate:true}), 'applied');
     assert.equal(Summary.classify(row('desiccation'), today), 'not_applied');
 });
+
+test('build inclui pré-colheita iniciada sem previsão no amarelo e conclusão prevalece sobre início', () => {
+    const features = [feature('FE 01'), feature('FE 02')];
+    const rows = [
+        row('preharvest', { id: 'preharvest-started', field: 'FE 01', fieldKey: JSON.stringify(['FE', 'FE 01']),
+            name: 'Dessecação pré-colheita', area: 25, planned: null, started: today }),
+        row('preharvest', { id: 'preharvest-completed', field: 'FE 02', fieldKey: JSON.stringify(['FE', 'FE 02']),
+            name: 'Dessecação pré-colheita', area: 30, planned: null, started: today, actual: today })
+    ];
+    const result = Summary.build(features, rows, 'preharvest', today);
+    assert.deepEqual(result.fields.map(field => field.status), ['in_progress', 'applied']);
+    assert.deepEqual(result.totals.buckets, {
+        applied: { area: 30, count: 1 },
+        in_progress: { area: 25, count: 1 },
+        not_applied: { area: 0, count: 0 }
+    });
+});

@@ -6,7 +6,7 @@
     const labels=Object.freeze({applied:'Aplicado',in_progress:'Em andamento',not_applied:'Não aplicado',excluded:'Fora do planejamento',loading:'Carregando aplicações…'});
     const harvestLabels=Object.freeze({...labels,applied:'Executado',in_progress:'Nos próximos 7 dias'});
     const harvestColors=Object.freeze({...colors,in_progress:'#facc15'});
-    const harvestNote='Amarelo indica previsão de hoje até 7 dias à frente. Vermelho indica talhões sem execução fora desse período ou sem previsão.';
+    const harvestNote='Amarelo indica talhões marcados como “Em andamento” ou com previsão de hoje até 7 dias à frente.';
     const legend=key=>key==='preharvest'?{labels:harvestLabels,colors:harvestColors}:{labels,colors};
     const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const num=value=>Number(value||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -22,8 +22,8 @@
         FPER:'Fazenda Perdizes',FSAL:'Fazenda São Luis'});
     function classify(row,current=S.today()){
         if(O.isCompleted(row))return 'applied';
-        if(row.stage==='preharvest')return row.planned>=current&&row.planned<=S.addDays(current,7)?'in_progress':'not_applied';
         if(row.started)return 'in_progress';
+        if(row.stage==='preharvest' && row.planned>=current && row.planned<=S.addDays(current,7))return 'in_progress';
         return 'not_applied';
     }
     function fieldStatus(rows,current=S.today()){
