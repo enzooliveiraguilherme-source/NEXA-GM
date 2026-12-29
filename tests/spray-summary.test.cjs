@@ -126,3 +126,15 @@ test('status de mapa operacional prioriza atraso e considera somente etapas indi
     assert.equal(Operations.mapStatus([rows[0]], fieldKey), 'completed');
     assert.equal(Operations.mapStatus([rows[3], rows[4]], fieldKey), 'empty');
 });
+
+test('pré-colheita destaca previsões de hoje até o sétimo dia e prioriza a execução', () => {
+    const status = values => Summary.classify(row('preharvest', values), today);
+    assert.equal(status({}), 'in_progress');
+    assert.equal(status({planned:'2026-11-27'}), 'in_progress');
+    for (const planned of ['2026-11-19','2026-11-28',null]) {
+        assert.equal(status({planned}), 'not_applied');
+    }
+    assert.equal(status({actual:today}), 'applied');
+    assert.equal(status({completedWithoutDate:true}), 'applied');
+    assert.equal(Summary.classify(row('desiccation'), today), 'not_applied');
+});

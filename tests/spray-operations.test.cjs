@@ -18,12 +18,13 @@ test('build inclui talhões sem execução, deduplica geometrias e gera aplicaç
         {year:'2026',culture:'Soja'},'2026-11-01');
     assert.equal(result.fields.length,3);
     assert.deepEqual(result.fields.map(field=>[field.field,field.plantingId,field.plantedArea]),[['FE 01','p1',60],['FE 02','p2',60],['FE 03',null,0]]);
-    assert.equal(result.applications.length,15);
+    assert.equal(result.applications.length,18);
     const independent=result.applications.filter(row=>row.independent);
-    assert.equal(independent.length,9);
-    assert.deepEqual(independent.filter(row=>row.field==='FE 01').map(row=>row.stage),['pre','boro','desiccation']);
-    assert.deepEqual(independent.filter(row=>row.field==='FE 02').map(row=>row.stage),['pre','boro','desiccation']);
-    assert.deepEqual(independent.filter(row=>row.field==='FE 03').map(row=>row.stage),['pre','boro','desiccation']);
+    assert.equal(independent.length,12);
+    assert.deepEqual(independent.filter(row=>row.field==='FE 01').map(row=>row.stage),['pre','boro','desiccation','preharvest']);
+    assert.deepEqual(independent.filter(row=>row.field==='FE 02').map(row=>row.stage),['pre','boro','desiccation','preharvest']);
+    assert.deepEqual(independent.filter(row=>row.field==='FE 03').map(row=>row.stage),['pre','boro','desiccation','preharvest']);
+    assert.equal(independent.find(row=>row.field==='FE 01'&&row.stage==='preharvest').name,'Dessecação pré-colheita');
     assert.equal(independent.find(row=>row.field==='FE 01'&&row.stage==='pre').plantingId,null);
     assert.equal(independent.find(row=>row.field==='FE 01'&&row.stage==='pre').unplanned,true);
     assert.equal(independent.find(row=>row.field==='FE 01'&&row.stage==='pre').status,'unplanned');
@@ -78,7 +79,7 @@ test('build inclui a quarta aplicação por schedule ou metadado salvo e restrin
     assert.equal(result.applications.find(row=>row.plantingId==='p2'&&row.stage==='fung4').optional,false);
     const wrongContext=Spray.build(features,records,schedules,saved,{year:'2027',culture:'Milho'},'2026-11-01');
     assert.equal(wrongContext.fields.length,2);assert.equal(wrongContext.fields.every(field=>!field.plantingId),true);
-    assert.equal(wrongContext.applications.length,6);
+    assert.equal(wrongContext.applications.length,8);
     assert.ok(wrongContext.applications.every(row=>row.independent&&!row.plantingId&&row.unplanned));
 });
 
@@ -90,15 +91,15 @@ test('build considera aplicações manuais apenas dentro do contexto e nos talh�
         {id:'m3',farm:'FE',field:'FE 02',year:'2026',culture:'Soja',name:'Talhão fora',planned:'2026-11-20',area:40}
     ];
     const result=Spray.build(features,[],[],saved,{year:'2026',culture:'Soja'},'2026-11-01');
-    assert.equal(result.applications.filter(row=>row.independent).length,3);
+    assert.equal(result.applications.filter(row=>row.independent).length,4);
     assert.deepEqual(result.applications.filter(row=>row.id).map(row=>row.id),['m1']);
 });
 
-test('independentes são três por talhão, reconciliadas sem duplicar e persistem antes e depois do plantio',()=>{
+test('independentes são quatro por talhão, reconciliadas sem duplicar e persistem antes e depois do plantio',()=>{
     const features=[feature('FE','FE 01',100),feature('FE','FE 01',95)];
     const saved=[{farm:'FE',field:'FE 01',year:'2026',culture:'Soja',stage:'pre',planned:null,actual:'2026-10-20',area:40,product:'Pré herbicida'}];
     const beforePlanting=Spray.build(features,[],[],saved,{year:'2026',culture:'Soja'},'2026-11-01');
-    assert.equal(beforePlanting.fields.length,1);assert.equal(beforePlanting.applications.length,3);
+    assert.equal(beforePlanting.fields.length,1);assert.equal(beforePlanting.applications.length,4);
     const pre=beforePlanting.applications.find(row=>row.stage==='pre');
     assert.equal(pre.key, Spray.independentKey('FE','FE 01','2026','Soja','pre'));
     assert.equal(pre.plantingId,null);assert.equal(pre.actual,'2026-10-20');assert.equal(pre.planned,null);
@@ -107,7 +108,7 @@ test('independentes são três por talhão, reconciliadas sem duplicar e persist
     assert.equal(Spray.summarize(beforePlanting.applications).appliedArea,40);
     const afterPlanting=Spray.build(features,[planting('p1','FE','FE 01')],[],saved,{year:'2026',culture:'Soja'},'2026-11-01');
     assert.equal(afterPlanting.fields.length,1);assert.equal(afterPlanting.applications.filter(row=>row.stage==='pre').length,1);
-    assert.equal(afterPlanting.applications.length,9);
+    assert.equal(afterPlanting.applications.length,10);
     const loaded=afterPlanting.applications.find(row=>row.stage==='pre');
     assert.equal(loaded.key,pre.key);assert.equal(loaded.actual,'2026-10-20');assert.equal(loaded.plantingId,null);
     assert.equal(afterPlanting.applications.find(row=>row.stage==='post1').planned,'2026-11-16');
@@ -385,4 +386,22 @@ test('dashboardSummary limits upcoming rows to five within seven days and exclud
     const result=Spray.dashboardSummary(rows,[],'2026-11-10');
     assert.equal(result.dueCount,7);assert.equal(result.upcoming.length,5);
     assert.deepEqual(result.upcoming.map(row=>row.key),['due1','due2','due3','due4','due5']);
+});
+
+test('dashboardSummary includes today through day seven, excludes day eight, and classifies past/completed/undated rows',()=>{
+    const rows=[
+        {key:'past',fieldKey:'f1',field:'FE 01',stage:'pre',area:10,planned:'2026-11-09'},
+        {key:'today',fieldKey:'f2',field:'FE 02',stage:'boro',area:20,planned:'2026-11-10'},
+        {key:'day7',fieldKey:'f3',field:'FE 03',stage:'preharvest',area:30,planned:'2026-11-17'},
+        {key:'day8',fieldKey:'f4',field:'FE 04',stage:'post1',area:40,planned:'2026-11-18'},
+        {key:'completed',fieldKey:'f5',field:'FE 05',stage:'fung1',area:50,planned:'2026-11-11',actual:'2026-11-10'},
+        {key:'undated',fieldKey:'f6',field:'FE 06',stage:'desiccation',area:60,planned:null,actual:null}
+    ];
+    const result=Spray.dashboardSummary(rows,[],'2026-11-10');
+    assert.equal(result.dueCount,3);
+    assert.deepEqual(result.upcoming.map(row=>row.key),['past','today','day7']);
+    assert.equal(result.buckets.overdue.count,1);
+    assert.equal(result.buckets.planned.count,3);
+    assert.equal(result.buckets.completed.count,1);
+    assert.equal(result.unplannedCount,1);
 });

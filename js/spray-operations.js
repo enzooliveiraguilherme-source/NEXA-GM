@@ -4,7 +4,8 @@
     const independentSteps=Object.freeze([
         Object.freeze({id:'pre',name:'Pré-emergente',short:'Pré-emergente'}),
         Object.freeze({id:'boro',name:'Boro',short:'Boro'}),
-        Object.freeze({id:'desiccation',name:'Dessecação pré-plantio',short:'Dessecação pré-plantio'})
+        Object.freeze({id:'desiccation',name:'Dessecação pré-plantio',short:'Dessecação pré-plantio'}),
+        Object.freeze({id:'preharvest',name:'Dessecação pré-colheita',short:'Dessecação pré-colheita'})
     ]);
     const isIndependent=stage=>independentSteps.some(step=>step.id===stage);
     const independentKey=(farm,field,year,culture,stage)=>'independent:'+JSON.stringify([farm,field,year,culture,stage]);
@@ -119,7 +120,7 @@
         for(const row of rows)if(row.extraId&&!extras.has(applicationKey(row)))extras.set(applicationKey(row),row.name);
         return [{ key:'all', label:'Todas' }, { key:'fungicide', label:'Fungicidas' }, { key:'insecticide', label:'Inseticidas' },
             ...[...unique].sort(([a], [b]) => {
-                const order=[...independentSteps,...S.steps],ai=order.findIndex(step=>step.id===a),bi=order.findIndex(step=>step.id===b);
+                const order=[...independentSteps.filter(step=>step.id!=='preharvest'),...S.steps,{id:'preharvest'}],ai=order.findIndex(step=>step.id===a),bi=order.findIndex(step=>step.id===b);
                 return (ai<0?99:ai)-(bi<0?99:bi)||a.localeCompare(b,'pt-BR');
             }).map(([key,label])=>({key,label})), ...[...extras].map(([key,label])=>({key,label}))];
     }

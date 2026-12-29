@@ -110,7 +110,8 @@ test('independent pre-planting applications keep null source and accept actual-o
     const cases = [
         { stage: 'pre', name: 'Pré-emergente', actual: '2026-09-20', dose: '' },
         { stage: 'boro', name: 'Boro', actual: '2026-09-22', dose: '1.25' },
-        { stage: 'desiccation', name: 'Dessecação pré-plantio', planned: '2026-09-25', actual: '2026-09-28', dose: '' }
+        { stage: 'desiccation', name: 'Dessecação pré-plantio', planned: '2026-09-25', actual: '2026-09-28', dose: '' },
+        { stage: 'preharvest', name: 'Dessecação pré-colheita', planned: '2026-12-10', actual: '2026-12-12', dose: '' }
     ];
     for (const item of cases) {
         const client = fakeClient({ rpc: call => ({ data: dbRow({

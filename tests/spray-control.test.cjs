@@ -159,7 +159,7 @@ test('mobile filter summary and field metadata toggle reflect their current stat
     const h = harness({ mobile: true });
     h.api.refresh(h.state, h.features); await h.tick();
     assert.equal(h.el('filter-count').textContent, 'Todos os talhões');
-    assert.match(h.el('table-count').textContent, /3 talhões · 21 aplicações/);
+    assert.match(h.el('table-count').textContent, /3 talhões · 24 aplicações/);
     assert.equal(h.el('touch-hint').textContent, 'Deslize para ver as aplicações. Toque na data para editar.');
     assert.equal(h.el('table').classList.contains('spray-show-field-info'), false);
     assert.match(h.el('table').innerHTML, /class="spray-field-info"/);
@@ -382,7 +382,10 @@ test('independent pre-planting rows appear first and never alter the linked post
     const header = html.slice(0, html.indexOf('</thead>'));
     const pre = header.indexOf('Pré-emergente'), boro = header.indexOf('Boro'), desiccation = header.indexOf('Dessecação pré-plantio');
     const firstPost = header.indexOf('1ª Pós');
+    const fourthFungicide = header.indexOf('4º Fungicida');
+    const preharvest = header.indexOf('Dessecação pré-colheita');
     assert.ok(pre >= 0 && boro > pre && desiccation > boro && firstPost > desiccation);
+    assert.ok(fourthFungicide > firstPost && preharvest > fourthFungicide);
     listMode(h); html=h.el('table').innerHTML;
     assert.match(html, /data-spray-cell="planned" data-spray-key="independent:/);
     assert.match(h.el('summary').innerHTML, /<strong>10<\/strong>/); // only the two planted five-step schedules count
@@ -392,6 +395,7 @@ test('independent pre-planting rows appear first and never alter the linked post
     const preKey = SprayOperations.independentKey('FE', 'FE 01', '2026', 'Soja', 'pre');
     const boroKey = SprayOperations.independentKey('FE', 'FE 01', '2026', 'Soja', 'boro');
     const desKey = SprayOperations.independentKey('FE', 'FE 01', '2026', 'Soja', 'desiccation');
+    const preharvestKey = SprayOperations.independentKey('FE', 'FE 01', '2026', 'Soja', 'preharvest');
     await h.el('table').onchange({ target: { dataset: { sprayKey: preKey, sprayCell: 'actual' }, value: '2026-09-20' } });
     assert.equal(h.calls.batch[0].rows[0].stage, 'pre');
     assert.equal(h.calls.batch[0].rows[0].plantingId, null);
@@ -413,6 +417,10 @@ test('independent pre-planting rows appear first and never alter the linked post
     await h.el('table').onchange({ target: { dataset: { sprayKey: desKey, sprayCell: 'actual' }, value: '2026-09-24' } });
     assert.equal(h.calls.batch[4].rows[0].stage, 'desiccation');
     assert.equal(h.calls.batch[4].rows[0].actual, '2026-09-24');
+    await h.el('table').onchange({ target: { dataset: { sprayKey: preharvestKey, sprayCell: 'actual' }, value: '2026-12-12' } });
+    assert.equal(h.calls.batch[5].rows[0].stage, 'preharvest');
+    assert.equal(h.calls.batch[5].rows[0].plantingId, null);
+    assert.equal(h.calls.batch[5].rows[0].actual, '2026-12-12');
     assert.deepEqual(h.scheduleRows[0].actuals, beforeSchedule);
     html = h.el('table').innerHTML;
     assert.match(html, /data-spray-cell="actual" data-spray-key="plant-1:post1"[^>]*value="2026-10-16"/);
@@ -544,7 +552,7 @@ test('selecting visible applications applies a bulk value only to selected rows'
     await h.el('bulk-apply').onclick();
     await h.tick();
     assert.equal(h.calls.batch.length, 1);
-    assert.equal(h.calls.batch[0].rows.length, 19);
+    assert.equal(h.calls.batch[0].rows.length, 22);
     assert.ok(h.calls.batch[0].rows.every(row => row.responsible === 'Equipe de pulverização'));
     assert.equal(h.el('save-status').textContent, 'Salvo');
 });
@@ -843,7 +851,7 @@ test('optional fourth step is visible, autosaves with schedule version, and stay
     h.el('bulk-field').value = 'responsible'; h.el('bulk-field').onchange();
     h.el('bulk-value').value = 'Equipe';
     await h.el('bulk-apply').onclick(); await h.tick();
-    assert.equal(h.calls.batch[1].rows.length, 20);
+    assert.equal(h.calls.batch[1].rows.length, 23);
     assert.ok(h.calls.batch[1].rows.some(row => row.key === 'plant-1:fung4'));
     assert.ok(h.calls.batch[1].rows.every(row => row.key !== 'plant-3:fung4'));
     h.el('table').onchange({ target: { dataset: { sprayCheck: 'plant-3:fung4' }, checked: true } });

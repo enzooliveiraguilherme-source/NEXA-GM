@@ -4,6 +4,10 @@
     const S=root.SpraySchedule||(typeof require==='function'?require('./spray-schedule.js'):null);
     const colors=Object.freeze({applied:'#06b200',in_progress:'#ffa000',not_applied:'#ed3036',excluded:'#94a3b8',loading:'#cbd5df'});
     const labels=Object.freeze({applied:'Aplicado',in_progress:'Em andamento',not_applied:'Não aplicado',excluded:'Fora do planejamento',loading:'Carregando aplicações…'});
+    const harvestLabels=Object.freeze({...labels,applied:'Executado',in_progress:'Nos próximos 7 dias'});
+    const harvestColors=Object.freeze({...colors,in_progress:'#facc15'});
+    const harvestNote='Amarelo indica previsão de hoje até 7 dias à frente. Vermelho indica talhões sem execução fora desse período ou sem previsão.';
+    const legend=key=>key==='preharvest'?{labels:harvestLabels,colors:harvestColors}:{labels,colors};
     const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const num=value=>Number(value||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
     const ha=value=>num(value)+' ha';
@@ -18,6 +22,7 @@
         FPER:'Fazenda Perdizes',FSAL:'Fazenda São Luis'});
     function classify(row,current=S.today()){
         if(O.isCompleted(row))return 'applied';
+        if(row.stage==='preharvest')return row.planned>=current&&row.planned<=S.addDays(current,7)?'in_progress':'not_applied';
         if(row.started)return 'in_progress';
         return 'not_applied';
     }
@@ -148,12 +153,12 @@
         const button=el('export');if(button){button.hidden=!canExport(state);button.disabled=busy||input.loading||!!input.error||input.pending||!model.totals.plannedArea;button.onclick=()=>download();}
         const host=el('content');if(!host)return;
         if(input.loading||input.error){host.innerHTML=`<p class="spray-map-message" role="status">${escape(input.error||'Carregando aplicações…')}</p>`;return;}
-        const t=model.totals;
+        const t=model.totals,{labels,colors}=legend(application);
         const cards=[['ÁREA TOTAL',ha(t.plannedArea),'Área total da aplicação'],['ÁREA APLICADA',ha(t.appliedArea),'Execução confirmada'],['PROGRESSO',pct(t.progress),ha(Math.max(0,t.plannedArea-t.appliedArea))+' restantes']];
         host.innerHTML=`<div class="kpi-cards-grid">${cards.map(([title,value,sub],i)=>`<div class="kpi-card card-${i===0?'planejada':i===1?'realizada':'progresso'}"><div class="kpi-data"><span class="kpi-title">${title}</span><strong class="kpi-value">${value}</strong><span class="kpi-subtitle">${sub}</span></div></div>`).join('')}</div>`+
             `<div class="progress-bar-section"><div class="progress-bar-label-row"><span>Andamento da aplicação</span><strong>${pct(t.progress)} aplicado</strong></div><div class="segmented-progress-track" role="progressbar" aria-label="Área aplicada" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${t.progress.toFixed(2)}">${['applied','in_progress','not_applied'].map(key=>`<div class="progress-segment" style="width:${t.plannedArea?100*t.buckets[key].area/t.plannedArea:0}%;background:${colors[key]}"></div>`).join('')}</div></div>`+
             `<div class="status-summary-grid">${['applied','in_progress','not_applied'].map(key=>`<div class="status-pill"><div class="status-pill-header"><span class="status-dot" style="background:${colors[key]}"></span><strong>${labels[key]}</strong></div><span class="status-ha">${ha(t.buckets[key].area)}</span><span class="status-count">${count(t.buckets[key].count)}</span></div>`).join('')}</div>`+
-            `<p class="spray-map-note">${input.pending?'Aguardando confirmação das alterações da tabela. ':''}${O.isPlannableKey(application)?'Cinza indica talhões fora do planejamento e da área total.':'Não aplicado: sem início ou conclusão registrados, inclusive aplicações futuras ou sem data.'}</p>`;
+            `<p class="spray-map-note">${input.pending?'Aguardando confirmação das alterações da tabela. ':''}${application==='preharvest'?harvestNote:O.isPlannableKey(application)?'Cinza indica talhões fora do planejamento e da área total.':'Não aplicado: sem início ou conclusão registrados, inclusive aplicações futuras ou sem data.'}</p>`;
     }
     function refresh(nextState,data){
         state=nextState;input=data;
@@ -167,12 +172,12 @@
     function style(feature){
         const p=feature.properties||{},key=O.fieldKey(p.Fazenda,p.Campo);
         const status=input.loading||input.error?'loading':model.fields.find(row=>O.fieldKey(row.feature.properties.Fazenda,row.feature.properties.Campo)===key)?.status||'not_applied';
-        return {color:selectedFields.has(key)?'#00bfff':'#283b50',weight:selectedFields.has(key)?4:.9,fillColor:colors[status],fillOpacity:['loading','excluded'].includes(status)?.18:.95,opacity:1};
+        return {color:selectedFields.has(key)?'#00bfff':'#283b50',weight:selectedFields.has(key)?4:.9,fillColor:legend(application).colors[status],fillOpacity:['loading','excluded'].includes(status)?.18:.95,opacity:1};
     }
     function popup(feature){
         const p=feature.properties||{},field=model.fields.find(row=>row.feature.properties.Fazenda===p.Fazenda&&row.feature.properties.Campo===p.Campo);
         const status=input.loading||input.error?'loading':field?.status||'not_applied';
-        return `<div class="spray-map-popup"><strong>${escape(p.Campo)} · ${escape(p.Fazenda)}</strong><p>${escape(input.loading?'Carregando aplicações…':input.error||labels[status])}</p>${field?.rows.map(row=>`<div>${escape(row.name)} · ${ha(row.area)}${row.actual?' · '+escape(row.actual.split('-').reverse().join('/')):''}</div>`).join('')||''}</div>`;
+        return `<div class="spray-map-popup"><strong>${escape(p.Campo)} · ${escape(p.Fazenda)}</strong><p>${escape(input.loading?'Carregando aplicações…':input.error||legend(application).labels[status])}</p>${field?.rows.map(row=>`<div>${escape(row.name)} · ${ha(row.area)}${row.actual?' · '+escape(row.actual.split('-').reverse().join('/')):''}</div>`).join('')||''}</div>`;
     }
     function snapshot(){
         if(!active(state)||!canExport(state))throw Error('Abra Andamento da Aplicação no modo Editor para exportar.');
@@ -192,6 +197,7 @@
     }
     function box(ctx,x,y,w,h,color,r=16){ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill();}
     async function render(data){
+        const {labels,colors}=legend(data.application);
         if(!root.OperationExport?.drawMap||!root.PlantingReport?.pdfFromImages)throw Error('Atualize a página para carregar o gerador de PDF.');
         if(document.fonts)await document.fonts.ready;
         const canvas=document.createElement('canvas');canvas.width=1240;canvas.height=1754;const ctx=canvas.getContext('2d'),t=data.totals;
@@ -206,9 +212,12 @@
         const fields=data.fields.filter(row=>row.rows.length).map(row=>({feature:row.feature,color:colors[row.status]}));
         const missing=await root.OperationExport.drawMap(ctx,{fields,satellite:data.satellite},{x:64,y:483,w:1112,h:900});
         ['applied','in_progress','not_applied'].forEach((key,i)=>{const x=64+i*379,b=t.buckets[key];box(ctx,x,1407,354,116,'white');box(ctx,x+20,1428,20,20,colors[key],4);text(ctx,labels[key],x+54,1447,22,'#102c4d',true,275);text(ctx,ha(b.area),x+20,1480,25,'#102c4d',true,314);text(ctx,count(b.count),x+20,1506,18,'#607086',false,314);});
+        if(data.application==='preharvest')text(ctx,harvestNote,64,1570,17,'#607086');
+        else {
         text(ctx,'Não aplicado: sem início ou conclusão registrados.',64,1570,18,'#607086');
         text(ctx,'Inclui aplicações futuras, sem data ou sem registro de execução.',64,1605,18,'#607086');
         text(ctx,'Em andamento considera a área da aplicação, sem estimar execução parcial.',64,1640,18,'#607086');
+        }
         if(missing)text(ctx,'Parte do satélite não carregou; talhões e totais preservados.',64,1675,17,'#607086');
         text(ctx,'NEXA | Emitido em '+data.issued,64,1710,18,'#607086');
         const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.92));if(!blob)throw Error('Não foi possível gerar o mapa.');
